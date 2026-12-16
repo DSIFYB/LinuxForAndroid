@@ -18,7 +18,9 @@ public final class Main extends Activity {
     LinearLayout root;
     WebView web;
     boolean hidden=true;
+    static native int selectRam(int limit,int requested,boolean debian);
     int memory;
+    boolean debian;
     final Handler timer=new Handler(Looper.getMainLooper());
     final Runnable monitor=new Runnable(){
         public void run(){
@@ -81,26 +83,38 @@ public final class Main extends Activity {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(48,48,48,48);scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"Tiny Core 12  •  x86  •  Офлайн",18);
+        debian=getPreferences(0).getBoolean("debian",true);
+        RadioGroup systems=new RadioGroup(this);
+        for(boolean d:new boolean[]{true,false}){
+            RadioButton b=new RadioButton(this);
+            b.setText(d?"Debian 12  ·  Bash, Python, nano":"Tiny Core 12  ·  Рабочий стол");
+            systems.addView(b);b.setChecked(d==debian);
+            b.setOnClickListener(v->{
+                getPreferences(0).edit().putBoolean("debian",d).apply();
+                home();
+            });
+        }
+        box.addView(systems);
+        if(debian)label(box,"Офлайн • i386 • 192–256 МиБ. Дождитесь bash-5.2# и нажмите «Пример» для запуска Python.",16);
         label(box,"Память гостевой системы",15);
         RadioGroup group=new RadioGroup(this);
-        memory=getPreferences(0).getInt("ram",0);
+        memory=getPreferences(0).getInt(debian?"debianRam":"ram",0);
         for(int n:new int[]{0,128,192,256}){
             RadioButton b=new RadioButton(this);b.setText(n==0?"Авто":n+" МиБ");
-            group.addView(b);b.setChecked(n==memory);b.setOnClickListener(v->memory=n);
+            if(debian&&n==128)continue;group.addView(b);b.setChecked(n==memory);b.setOnClickListener(v->memory=n);
         }
         box.addView(group);
         button(box,"Запустить или продолжить",()->start(false));
         button(box,"Загрузить с нуля",()->start(true));
-        label(box,"Проведите пальцем, чтобы переместить курсор. Коснитесь экрана для клика. Удерживайте и ведите для перетаскивания. Два пальца меняют масштаб и прокручивают экран.",16);
+        if(!debian)label(box,"Проведите пальцем, чтобы переместить курсор. Коснитесь экрана для клика. Удерживайте и ведите для перетаскивания. Два пальца меняют масштаб и прокручивают экран.",16);
         label(box,"Перед выходом нажмите «Снимок». Он заменяет предыдущее сохранение. Для восстановления нужен тот же объём памяти.",16);
     }
     void start(boolean fresh){
         int max=limit();
         if(max==0){Toast.makeText(this,"Перегрев или мало памяти. Повторите позже.",1).show();return;}
-        int ram=memory==0?max:memory;
-        if(ram>max){Toast.makeText(this,"Текущий лимит "+max+" МиБ",1).show();return;}
-        getPreferences(0).edit().putInt("ram",ram).apply();
+        int ram=selectRam(max,memory,debian);
+        if(ram==0){Toast.makeText(this,"Текущий лимит "+max+" МиБ",1).show();return;}
+        getPreferences(0).edit().putInt(debian?"debianRam":"ram",ram).apply();
         root.removeAllViews();
         web=new WebView(this);
         WebSettings settings=web.getSettings();
@@ -114,7 +128,7 @@ public final class Main extends Activity {
             public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
                 String url=r.getUrl().toString();
                 String file=r.getUrl().getLastPathSegment();
-                if(url.startsWith(ORIGIN)&&file!=null&&file.matches("index[.]html|vm[.]js|libv86[.]js|v86[.]wasm|vgabios[.]bin|seabios[.]bin|tiny[.]iso")){
+                if(url.startsWith(ORIGIN)&&file!=null&&file.matches("index[.]html|vm[.]js|libv86[.]js|v86[.]wasm|vgabios[.]bin|seabios[.]bin|tiny[.]iso|debian[.](bin|img)")){
                     String mime=file.endsWith(".js")?"application/javascript":file.endsWith(".wasm")?"application/wasm":
                         file.endsWith(".html")?"text/html":"application/octet-stream";
                     try{return new WebResourceResponse(mime,null,getAssets().open(file));}
@@ -132,15 +146,26 @@ public final class Main extends Activity {
             .setPositiveButton("Ввести",(d,n)->js("type("+JSONObject.quote(field.getText().toString())+")")).show();
         });
         button(row,"Enter",()->js("key(28)"));
-        button(row,"ПКМ",()->js("click(true)"));
+        if(debian)button(row,"Пример",()->js("type('python3 hello.py').then(()=>key(28))"));
+        else button(row,"ПКМ",()->js("click(true)"));
         button(row,"Снимок",()->js("save()"));
         button(row,"Пауза / Пуск",()->js("pause()"));
         button(row,"Esc",()->js("key(1)"));
         button(row,"Tab",()->js("key(15)"));
         button(row,"⌫",()->js("key(14)"));
         button(row,"Ctrl+C",()->js("vm.keyboard_send_scancodes([29,46,174,157])"));
+        if(debian){
+            button(row,"Ctrl+O",()->js("vm.keyboard_send_scancodes([29,24,152,157])"));
+            button(row,"Ctrl+X",()->js("vm.keyboard_send_scancodes([29,45,173,157])"));
+            String[] arrows={"←","↑","↓","→"};
+            int[] scans={75,72,80,77};
+            for(int i=0;i<4;i++){
+                int code=scans[i];
+                button(row,arrows[i],()->js("vm.keyboard_send_scancodes([224,"+code+",224,"+(code+128)+"])"));
+            }
+        }
         button(row,"Выход",this::onBackPressed);
-        web.loadUrl(ORIGIN+"index.html?ram="+ram+(fresh?"#new":""));
+        web.loadUrl(ORIGIN+"index.html?ram="+ram+"&os="+(debian?"debian":"tiny")+(fresh?"#new":""));
         monitor.run();
     }
 }
