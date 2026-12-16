@@ -1,0 +1,68 @@
+#!/bin/bash
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=/root TERM=linux LANG=C.UTF-8
+hostname pocket
+export NO_AT_BRIDGE=1 LANGUAGE=ru SHELL=/bin/bash
+chown 0:0 /usr/bin/sudo /etc/sudo* /etc/sudoers.d/* /etc/shadow
+chmod 4755 /usr/bin/sudo
+ldconfig
+mkdir -p /home/pocket/Exchange
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+mkdir -p /dev/{pts,shm} /run/user/1100 /tmp/.X11-unix /home/pocket/Desktop /home/pocket/Exchange
+mount -t devpts devpts /dev/pts
+ln -sf /proc/self/fd /dev/fd
+mount -t tmpfs tmpfs /dev/shm
+chmod 1777 /tmp /tmp/.X11-unix /dev/shm
+chown -R 1100:1100 /home/pocket/.config
+chown 1100:1100 /run/user/1100 /home/pocket /home/pocket/Desktop /home/pocket/Exchange
+chmod 700 /run/user/1100
+ip link set lo up
+ip link set eth0 up
+ip addr add 10.0.2.15/24 dev eth0
+ip route add default via 10.0.2.2
+dbus-uuidgen --ensure=/etc/machine-id
+export DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1100
+export XDG_CURRENT_DESKTOP=XFCE
+for word in $(cat /proc/cmdline); do
+    case "$word" in
+        pocket.pass=*) password=${word#*=};;
+        pocket.size=*) size=${word#*=};;
+    esac
+done
+[[ ${#password} == 8 ]] || exit 1
+umask 077
+printf '%s\n' "$password" | tigervncpasswd -f > "$XDG_RUNTIME_DIR/pass"
+chown 1100:1100 "$XDG_RUNTIME_DIR/pass"
+unset password word
+umask 022
+echo "POCKET_BOOT $(uname -m) Debian $(cat /etc/debian_version)"
+export SIZE=${size:-1024x640}
+export HOME=/home/pocket USER=pocket LOGNAME=pocket
+cd "$HOME"
+busybox su -p pocket -c /usr/local/bin/session &
+busybox stty -echo
+while true; do
+    if ! read -r action; then sleep 1; continue; fi
+    case "$action" in
+        check)
+            echo POCKET_CHECK
+            LC_ALL=C apt-get check 2>&1 | head -30
+            if [ -f /opt/hello.deb ]; then LC_ALL=C apt-get -y install /opt/hello.deb && hello; fi
+            busybox su -p pocket -c 'sudo -n id'
+            ls /home/pocket/Exchange/Android-* 2>/dev/null | head -1
+            echo POCKET_CHECK_END;;
+        receive)
+            tmp=$(mktemp)
+            while IFS= read -r part; do
+                [[ "$part" = "." ]] && break
+                printf '%s' "$part" >> "$tmp"
+            done
+            busybox su -p pocket -c '/usr/local/bin/exchange receive' < "$tmp"
+            rm -f "$tmp";;
+        send) busybox su -p pocket -c '/usr/local/bin/exchange send';;
+        stop) sync; poweroff -f;;
+        sync) sync; echo POCKET_SYNC;;
+        terminal|files|editor|left|right|full|next|close|desktop|light|dark)
+            busybox su -p pocket -c "/usr/local/bin/action $action" & ;;
+    esac
+done

@@ -1,0 +1,21 @@
+#!/bin/bash
+export DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/bus-address")
+case "$1" in
+terminal) xterm -fa "DejaVu Sans Mono" -fs 14;;
+editor) mousepad;;
+files) thunar;;
+full) wmctrl -r :ACTIVE: -b toggle,fullscreen;;
+close) wmctrl -c :ACTIVE:;;
+next) xdotool key alt+Tab;;
+desktop) wmctrl -k on;;
+light|dark) xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "$([ "$1" = dark ] && echo Adwaita-dark || echo Adwaita)";;
+
+
+left|right)
+    read -r w h <<< "$(xdotool getdisplaygeometry)"
+    x=0; [ "$1" = right ] && x=$((w/2))
+    wmctrl -r :ACTIVE: -b remove,maximized_vert,maximized_horz
+    id=$(xdotool getactivewindow)
+    xdotool windowsize "$id" "$((w/2-12))" "$((h-96))" windowmove "$id" "$x" 34
+    xdotool getwindowgeometry "$id";;
+esac
