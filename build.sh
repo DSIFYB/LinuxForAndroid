@@ -1,0 +1,28 @@
+#!/bin/bash
+set -eu
+umask 077
+cd "$(dirname "$0")"
+./fetch.sh
+sha256sum -c SHA256SUMS
+bt=${BT:-/tmp/android-15}
+jar=${ANDROID_JAR:-/tmp/android-35/android.jar}
+mkdir -p dist
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+mkdir "$out/classes"
+mkdir -p "$out/lib/arm64-v8a"
+rustc --test native/policy.rs -o "$out/check"
+"$out/check"
+rustc --target aarch64-linux-android --crate-type cdylib -C linker=rust-lld -C panic=abort -C opt-level=s -C link-arg=-z -C link-arg=max-page-size=16384 native/policy.rs -o "$out/lib/arm64-v8a/libpolicy.so"
+java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$jar:$bt/core-lambda-stubs.jar" -d "$out/classes" src/*.java
+java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 29 --lib "$jar" --output "$out" "$out"/classes/dev/linuxpocket/*.class
+"$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -0 iso -0 wasm -A assets -o "$out/app.apk"
+(cd "$out"; "$bt/aapt" add app.apk classes.dex lib/arm64-v8a/libpolicy.so)
+"$bt/zipalign" -f 4 "$out/app.apk" "$out/aligned.apk"
+key=${KEYSTORE:-$HOME/.android/pocket-debug.jks}
+mkdir -p "$(dirname "$key")"
+if [[ ! -f $key ]]; then
+keytool -genkeypair -keystore "$key" -storepass android -alias debug -keyalg RSA -validity 3650 -dname CN=LinuxPocket
+fi
+"$bt/apksigner" sign --ks "$key" --ks-pass pass:android --out dist/LinuxPocket.apk "$out/aligned.apk"
+"$bt/apksigner" verify --verbose dist/LinuxPocket.apk

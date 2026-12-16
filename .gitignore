@@ -1,0 +1,7 @@
+dist/
+assets/*.iso
+assets/*.wasm
+assets/*.bin
+assets/libv86.js
+assets/LICENSE
+*.jks
