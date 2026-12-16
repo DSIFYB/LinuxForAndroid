@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+body{margin:0;background:#101b27;color:white;font:16px sans-serif}
+#screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none}
+#screen>div{white-space:pre;font:14px/14px monospace}
+#screen>*{flex:none}canvas{image-rendering:auto}
+</style>
+<div id="screen"><div></div><canvas style="display:none"></canvas></div>
+<script src="libv86.js"></script><script src="vm.js"></script>

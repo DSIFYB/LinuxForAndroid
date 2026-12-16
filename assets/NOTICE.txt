@@ -1,0 +1,8 @@
+Linux Pocket 0.2
+The v86 emulator (3d290f2) includes a Rust x86 core compiled to WebAssembly.
+BSD 2-Clause license in assets/LICENSE. https://github.com/copy/v86/tree/3d290f2
+SeaBIOS and VGA BIOS from the same distribution. https://www.seabios.org/
+Tiny Core Linux 12.0 x86, unmodified ISO. Individual packages have their own licenses.
+https://tinycorelinux.net/12.x/x86/release/
+https://tinycorelinux.net/12.x/x86/release/src/
+https://tinycorelinux.net/12.x/x86/tcz/src/
