@@ -8,10 +8,15 @@ function status(s){info.textContent=s;info.hidden=!s}
 window.onerror=(msg)=>status(String(msg));
 window.onunhandledrejection=e=>status(String(e.reason));
 const ram=Number(new URLSearchParams(location.search).get("ram"))||192;
+const debian=new URLSearchParams(location.search).get("os")==="debian";
+const boot=debian?{
+    bzimage:{url:"debian.bin"},initrd:{url:"debian.img"},
+    cmdline:"console=tty0 nomodeset loglevel=3"
+}:{cdrom:{url:"tiny.iso"}};
 let ready=false, paused=false, hidden=false, busy=false, zoom=1, dx=0, dy=0;
-status("Загрузка Tiny Core • "+ram+" МиБ");
+status((debian?"Debian 12":"Tiny Core")+" • "+ram+" МиБ");
 const vm=new V86({wasm_path:'v86.wasm',bios:{url:'seabios.bin'},vga_bios:{url:'vgabios.bin'},
-    cdrom:{url:'tiny.iso'},memory_size:ram<<20,vga_memory_size:8<<20,
+    ...boot,memory_size:ram<<20,vga_memory_size:8<<20,
     screen_container:panel,disable_mouse:true,disable_speaker:true,autostart:false});
 
 function fit(){
@@ -35,7 +40,7 @@ function suspend(value){hidden=value;sync()}
 function pause(){paused=!paused;sync()}
 function store(data){
     return new Promise((resolve,reject)=>{
-        const req=indexedDB.open("pocket-v86-494",1);
+        const req=indexedDB.open(debian?"pocket-debian12-v1":"pocket-v86-494",1);
         req.onupgradeneeded=()=>req.result.createObjectStore("vm");
         req.onerror=()=>reject(req.error);
         req.onsuccess=()=>{
@@ -70,11 +75,11 @@ vm.add_listener("emulator-ready",async()=>{
             }
         }
         ready=true;sync();
-        if(!restored)setTimeout(()=>{if(!paused&&!hidden)key(28)},3000);
+        if(!debian&&!restored)setTimeout(()=>{if(!paused&&!hidden)key(28)},3000);
     }catch(e){status("Ошибка восстановления. Выберите новый запуск. "+e)}
 });
 function key(n){vm.keyboard_send_scancodes([n,n|128])}
-function type(s){vm.keyboard_send_text(s,35)}
+function type(s){return vm.keyboard_send_text(s,50)}
 function mouse(name,data){if(ready&&!busy&&!paused)vm.bus.send("mouse-"+name,data)}
 function press(left=false,right=false){mouse("click",[left,false,right])}
 function click(right){press(!right,right);setTimeout(()=>press(),80)}

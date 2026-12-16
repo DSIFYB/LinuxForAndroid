@@ -1,0 +1,18 @@
+#!/bin/busybox sh
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin HOME=/root TERM=linux LANG=C.UTF-8
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+hostname pocket
+clear
+cd /root
+echo "Linux Pocket | Debian $(cat /etc/debian_version) i386"
+python3 -c 'import sys; print("Python ready",sys.version.split()[0])'
+echo "Try: nano hello.py    python3 hello.py    bash --version"
+while true; do
+    setsid cttyhack /bin/bash --noprofile --norc -i
+    sleep 1
+done

@@ -1,0 +1,44 @@
+name: Android and Debian
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile Android and check native Rust
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --target aarch64-linux-android
+          (
+            cd "$RUNNER_TEMP"
+            for archive in platform-35_r02.zip build-tools_r35_linux.zip; do
+              curl -fsSLO --retry 3 "https://dl.google.com/android/repository/$archive"
+            done
+            echo "bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88  build-tools_r35_linux.zip" | sha256sum -c -
+            echo "0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0  platform-35_r02.zip" | sha256sum -c -
+            unzip -q platform-35_r02.zip
+            unzip -q build-tools_r35_linux.zip
+          )
+          export BT="$RUNNER_TEMP/android-15"
+          export ANDROID_JAR="$RUNNER_TEMP/android-35/android.jar"
+          RUSTUP_TOOLCHAIN=1.88.0 ./build.sh
+          "$BT/apksigner" verify dist/LinuxPocket.apk
+      - name: Boot Debian and check snapshot
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          pip install playwright==1.51.0
+          playwright install --with-deps chromium
+          cd assets
+          python3 ../tests/debian.py 192

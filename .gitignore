@@ -5,3 +5,6 @@ assets/*.bin
 assets/libv86.js
 assets/LICENSE
 *.jks
+
+.deb-cache/
+assets/debian.img
