@@ -68,6 +68,9 @@ with tempfile.TemporaryDirectory() as temp:
             print('RFB',width,flush=True)
         send('right')
         wait('POCKET_TILE right',retry='right')
+        for app,title in [('browser','Linux Pocket Offline'),('writer','AbiWord'),('sheet','Gnumeric')]:
+            send(app)
+            wait(title,retry='windows')
         send('stop')
     def reboot(send,wait):
         wait('POCKET_DISPLAY')

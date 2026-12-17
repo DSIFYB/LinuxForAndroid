@@ -67,7 +67,7 @@ while true; do
         send) busybox su -p pocket -c '/usr/local/bin/exchange send';;
         stop) sync; poweroff -f;;
         sync) sync; echo POCKET_SYNC;;
-        terminal|files|editor|left|right|full|next|close|desktop|light|dark)
+        terminal|files|editor|browser|writer|sheet|windows|left|right|full|next|close|desktop|light|dark)
             busybox su -p pocket -c "/usr/local/bin/action $action" & ;;
     esac
 done
