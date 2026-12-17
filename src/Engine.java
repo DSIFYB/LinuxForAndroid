@@ -3,6 +3,7 @@ package dev.linuxpocket;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.system.Os;
 import java.io.*;
 import java.net.*;
@@ -18,6 +19,7 @@ final class Engine {
     final File work,lib,aliases;
     final Main app;
     final Transfers files;
+    final BootTrace boot;
     final ExecutorService queue=Executors.newSingleThreadExecutor();
     final ExecutorService input=Executors.newSingleThreadExecutor();
     final String password;
@@ -29,19 +31,24 @@ final class Engine {
     volatile boolean closing, paused;
     volatile Rfb rfb;
     int port;
-    Engine(Main a,Mode m){
-        app=a;mode=m;files=new Transfers(a,this);
+    Engine(Main a,Mode m,BootTrace trace){
+        app=a;mode=m;boot=trace;files=new Transfers(a,this);
         work=new File(a.getNoBackupFilesDir(),m.name());
         aliases=new File(work,"loader");
         lib=new File(a.getApplicationInfo().nativeLibraryDir);
         byte[] bytes=new byte[6];new SecureRandom().nextBytes(bytes);
         password=android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP);
     }
+    void startup(BootTrace.Stage stage){
+        if(boot!=null)boot.mark(stage,SystemClock.elapsedRealtime(),0);
+    }
     void log(String s){app.runOnUiThread(()->app.report(this,s));}
     void start(){new Thread(()->{
-        try{launch();}
-        catch(Exception ex){if(!closing)log("Ошибка запуска • "+ex);}
+        String outcome="Сеанс завершён";
+        try{if(launch()!=0)outcome="QEMU завершился с ошибкой";}
+        catch(Exception ex){outcome="Ошибка запуска или сеанса";if(!closing)log("Ошибка запуска • "+ex);}
         finally{
+            if(boot!=null)boot.finish(closing?"Остановлено":outcome,SystemClock.elapsedRealtime());
             if(process!=null&&process.isAlive())process.destroy();
             if(rfb!=null)rfb.close();
             if(relay!=null)relay.close();
@@ -102,7 +109,11 @@ final class Engine {
         relay=new DnsRelay();
         return relay.start();
     }
-    void launch()throws Exception{
+    int launch()throws Exception{
+        if(boot!=null){
+            boot.storage(new File(work,"debian.raw").isFile());
+            startup(BootTrace.Stage.PREPARE);
+        }
         if(!aliases.mkdirs()&&!aliases.isDirectory())throw new IOException("Недоступен каталог среды");
         try(BufferedReader br=new BufferedReader(new InputStreamReader(app.getAssets().open("aliases.txt")))){
             for(String line;(line=br.readLine())!=null;){
@@ -118,8 +129,10 @@ final class Engine {
             ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
             app.getSystemService(ActivityManager.class).getMemoryInfo(info);
             PowerManager power=app.getSystemService(PowerManager.class);
-            int profile=resources(info.lowMemory?0:(int)(info.availMem>>20),
-                power.getCurrentThermalStatus(),power.isPowerSaveMode(),arm);
+            int thermal=power.getCurrentThermalStatus();
+            boolean saving=power.isPowerSaveMode();
+            int profile=resources(info.lowMemory?0:(int)(info.availMem>>20),thermal,saving,arm);
+            if(boot!=null)boot.profile(profile,thermal,saving);
             if(profile==0)throw new IOException("Мало свободной памяти или перегрев");
             if(arm)log("Debian  ·  "+(profile&255)+" CPU  ·  "+(profile>>8)+" МиБ");
             Collections.addAll(args,new File(lib,arm?"libarmvm.so":"libpcvm.so").getPath(),
@@ -129,6 +142,7 @@ final class Engine {
             if(arm){
                 extract("kernel.bin","kernel",false);extract("init.img","initrd",false);
                 extract("armdisk.img","debian.raw",true);
+                startup(BootTrace.Stage.PREPARED);
                 try(ServerSocket s=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){port=s.getLocalPort();}
                 Collections.addAll(args,"-kernel","kernel","-initrd","initrd",
                     "-append","console=ttyAMA0 loglevel=4 pocket.pass="+password+" pocket.size=1024x640"+networkArgs()+(app.classic?" pocket.desktop=xfce":""),
@@ -140,7 +154,7 @@ final class Engine {
                 Collections.addAll(args,"-nodefaults","-kernel","pc.bin","-initrd","pc.img","-append","console=ttyS0 loglevel=3");
             }
         }
-        if(closing)return;
+        if(closing)return 0;
         ProcessBuilder pb=new ProcessBuilder(args).directory(work).redirectErrorStream(true);
         Map<String,String> env=pb.environment();
         env.put("LD_LIBRARY_PATH",aliases+":"+lib);
@@ -149,7 +163,8 @@ final class Engine {
         if(mode!=Mode.TOOLS)new File(work,"vm.pid").delete();
         log("Запуск • "+mode);
         process=pb.start();
-        if(closing){process.destroy();return;}
+        startup(BootTrace.Stage.QEMU);
+        if(closing){process.destroy();return 0;}
         if(mode==Mode.TOOLS)line("busybox uname -m; busybox pwd");
         try(BufferedReader br=new BufferedReader(new InputStreamReader(process.getInputStream()))){
             String s;
@@ -159,20 +174,27 @@ final class Engine {
                     if(value!=null){stats=value;statsAt=android.os.SystemClock.elapsedRealtime();}
                     continue;
                 }
-                if(arm&&s.equals("POCKET_DISPLAY"))ready=true;
-                if(arm&&s.equals("POCKET_DISPLAY"))log("Подготовка рабочего стола…");
+                if(arm&&s.equals("POCKET_DISPLAY")){
+                    startup(BootTrace.Stage.VNC);
+                    ready=true;log("Подготовка рабочего стола…");
+                }
+                if(arm&&s.equals("POCKET_WORKSPACE"))startup(BootTrace.Stage.WINDOW);
                 log(s.replace(password,"********"));
                 if(arm&&s.equals("POCKET_LAUNCHED")&&!closing){
+                    startup(BootTrace.Stage.GUEST);
                     new Thread(this::connect,"pocket-display").start();
                 }
             }
         }
-        log("Завершено • "+process.waitFor());
+        int result=process.waitFor();
+        log("Завершено • "+result);
+        return result;
     }
     void connect(){
         for(int i=0;i<8&&!closing;i++){
             Rfb client=new Rfb();rfb=client;
-            FutureTask<Desktop> view=new FutureTask<>(()->new Desktop(app,client,input));
+            int attempt=boot==null?0:boot.attempt();
+            FutureTask<Desktop> view=new FutureTask<>(()->new Desktop(app,client,input,boot,attempt));
             app.runOnUiThread(view);
             try{client.run(port,password,view.get());}
             catch(Exception e){if(!closing)log("Экран • "+e.getMessage());}

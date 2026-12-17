@@ -57,6 +57,7 @@ public final class Main extends Activity {
     }
     protected void onPause(){
         if(meter!=null)meter.pause();
+        if(engine!=null&&engine.boot!=null)engine.boot.background();
         hidden=true;if(engine!=null&&!engine.closing){commandIfArm();engine.pause(true);}timer.removeCallbacks(monitor);
         if(web!=null){throttle();web.onPause();}
         super.onPause();
@@ -118,6 +119,7 @@ public final class Main extends Activity {
         box.setPadding(dp(20),dp(16),dp(20),dp(20));scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
         label(box,"ARM64   /   0.11   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        if(lastBoot!=null)button(box,"Копировать запуск Debian",()->copyBoot(lastBoot));
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1);card.setPadding(dp(16),dp(8),dp(16),dp(14));
         android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
@@ -145,7 +147,7 @@ public final class Main extends Activity {
         run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff72e2c6));
         run.setOnClickListener(v->launch(Engine.Mode.ARM));card.addView(run);
         CheckBox metrics=new CheckBox(this);
-        metrics.setText("Тестовый режим · CPU и память");
+        metrics.setText("Тестовый режим · запуск, CPU и память");
         metrics.setTextColor(light?0xff102131:0xff9bf5dd);
         metrics.setChecked(getPreferences(0).getBoolean("metrics",true));
         metrics.setOnCheckedChangeListener((v,on)->getPreferences(0).edit().putBoolean("metrics",on).apply());
@@ -246,6 +248,13 @@ public final class Main extends Activity {
         monitor.run();
     }
     Engine engine;
+    BootTrace lastBoot;
+    void copyBoot(BootTrace trace){
+        if(trace==null)return;
+        getSystemService(ClipboardManager.class).setPrimaryClip(
+            ClipData.newPlainText("Linux Pocket · Debian",trace.report()));
+        toast("Замеры запуска скопированы");
+    }
     Desktop desktop;
     TextView output;
     ScrollView console;
@@ -258,8 +267,12 @@ public final class Main extends Activity {
         root.setBackgroundColor(light?0xffeef3f6:0xff101b27);
     }
     void launch(Engine.Mode mode){
+        long tapped=SystemClock.elapsedRealtime();
+        BootTrace trace=mode==Engine.Mode.ARM&&getPreferences(0).getBoolean("metrics",true)
+            ?new BootTrace(tapped,classic):null;
+        if(trace!=null)lastBoot=trace;
         close();
-        engine=new Engine(this,mode);
+        engine=new Engine(this,mode,trace);
         console=new ScrollView(this);
         output=new TextView(this);
         output.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -305,6 +318,7 @@ public final class Main extends Activity {
         if(from.closing){home();return;}
         root.removeAllViews();
         root.addView(console,new LinearLayout.LayoutParams(-1,0,1));
+        if(from.boot!=null)button(root,"Копировать запуск Debian",()->copyBoot(from.boot));
         button(root,"На главную",this::home);
     }
     void command(String name){if(engine!=null)engine.line(name);}
@@ -352,6 +366,7 @@ public final class Main extends Activity {
         for(int i=1;i<=12;i++){int code=0xffbd+i;button(keys,"F"+i,()->d.tap(code));}
         dock.getChildAt(1).setVisibility(View.GONE);
         if(light)command("light");
+        d.startup(BootTrace.Stage.ATTACHED);
     }
     LinearLayout strip(LinearLayout parent){
         HorizontalScrollView bar=new HorizontalScrollView(this);

@@ -24,6 +24,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/DiskTest.java src/
 java -cp "$out" dev.linuxpocket.DiskTest "${ENGINE_CACHE:-.engine}/images/debian.raw" assets/armdisk.img
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/UsageTest.java src/Usage.java
 java -cp "$out" dev.linuxpocket.UsageTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/BootTraceTest.java src/BootTrace.java
+java -cp "$out" dev.linuxpocket.BootTraceTest
 rustc --edition 2021 --test native/metrics.rs -o "$out/check-metrics"
 "$out/check-metrics"
 rustc --test native/policy.rs -o "$out/check"

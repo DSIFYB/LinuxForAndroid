@@ -1,6 +1,7 @@
 package dev.linuxpocket;
 
 import android.graphics.*;
+import android.os.SystemClock;
 import android.view.*;
 import android.widget.Toast;
 
@@ -19,16 +20,31 @@ final class Desktop extends View implements Rfb.Screen {
     boolean multi,drag,held,shown,pad,three;
     float cursorX,cursorY,firstX;
     private int[] colors=new int[0];
-    Desktop(Main a,Rfb r,ExecutorService executor){super(a);app=a;rfb=r;input=executor;}
+    private final BootTrace boot;
+    private final int attempt;
+    private boolean paintedPixels,decodedMarked,canvasMarked;
+    Desktop(Main a,Rfb r,ExecutorService executor,BootTrace trace,int connection){
+        super(a);app=a;rfb=r;input=executor;boot=trace;attempt=connection;
+    }
+    void startup(BootTrace.Stage stage){
+        if(boot!=null)boot.mark(stage,SystemClock.elapsedRealtime(),attempt);
+    }
     public synchronized void resize(int w,int h){
         image=Bitmap.createBitmap(w,h,Bitmap.Config.RGB_565);
+        paintedPixels=false;
         post(this::reset);
     }
     public synchronized void pixels(int x,int y,int w,int h,byte[] rgb){
         if(colors.length<w*h)colors=new int[w*h];
-        if(Pixels.expand(rgb,colors,w*h))image.setPixels(colors,0,w,x,y,w,h);
+        if(Pixels.expand(rgb,colors,w*h)){
+            image.setPixels(colors,0,w,x,y,w,h);
+            if(boot!=null)paintedPixels=true;
+        }
     }
     public void frame(){
+        if(boot!=null&&!decodedMarked&&paintedPixels){
+            decodedMarked=true;startup(BootTrace.Stage.DECODED);
+        }
         if(!shown&&colors.length>0){shown=true;app.runOnUiThread(()->app.show(this));}
         postInvalidateOnAnimation();
     }
@@ -51,6 +67,9 @@ final class Desktop extends View implements Rfb.Screen {
     }
     protected synchronized void onDraw(Canvas c){
         c.translate(left,top);c.scale(scale(),scale());c.drawBitmap(image,0,0,paint);
+        if(boot!=null&&!canvasMarked&&paintedPixels){
+            canvasMarked=true;startup(BootTrace.Stage.CANVAS);
+        }
     }
     interface Send{void write()throws IOException;}
     void send(Send job){if(input.isShutdown())return;input.execute(()->{try{job.write();}catch(IOException e){rfb.close();}});}

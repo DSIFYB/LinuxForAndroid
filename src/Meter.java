@@ -30,12 +30,13 @@ final class Meter extends TextView {
         setOnLongClickListener(v->{app.toggleMeter();return true;});
     }
     void copyReport(){
-        if(history.isEmpty()){app.toast("Дождитесь первого замера");return;}
+        BootTrace startup=vm==null?null:vm.boot;
+        if(history.isEmpty()&&startup==null){app.toast("Дождитесь первого замера");return;}
         String report="Linux Pocket Desktop 0.11 · CPU / RSS, МиБ · пик с начала замеров\n"+
-            String.join("\n\n",history);
+            (startup==null?"":startup.report()+"\n\n")+String.join("\n\n",history);
         app.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
             android.content.ClipData.newPlainText("Linux Pocket",report));
-        app.toast("Скопировано замеров: "+history.size());
+        app.toast(startup!=null&&history.isEmpty()?"Замеры запуска скопированы":"Скопировано замеров: "+history.size());
     }
     void resume(){
         if(job!=null||worker.isShutdown())return;
