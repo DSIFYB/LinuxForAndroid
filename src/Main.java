@@ -113,7 +113,7 @@ public final class Main extends Activity {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(48,48,48,48);scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"ARM64   /   0.8   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        label(box,"ARM64   /   0.9   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
         label(box,"Debian 12  ·  XFCE",24);
         label(box,"Графическая машина ARM64 с диском 2 ГиБ. Данные останутся после выключения.",16);
         CheckBox metrics=new CheckBox(this);
@@ -274,7 +274,7 @@ public final class Main extends Activity {
     void finished(Engine from){
         if(engine!=from)return;
         timer.removeCallbacks(monitor);
-        dropMeter();engine=null;desktop=null;
+        from.files.cancel();dropMeter();engine=null;desktop=null;
         if(from.closing){home();return;}
         root.removeAllViews();
         root.addView(console,new LinearLayout.LayoutParams(-1,0,1));
@@ -332,7 +332,7 @@ public final class Main extends Activity {
     }
     void apps(){
         String[] names={"Терминал","Файлы","Текстовый редактор","Браузер · NetSurf","Документы · AbiWord","Таблицы · Gnumeric","Рабочий стол",
-            "Окно слева","Окно справа","Закрыть окно","Светлая тема","Тёмная тема","Синхронизировать диск","Из Android в Exchange","Сохранить Exchange/export.bin"};
+            "Окно слева","Окно справа","Закрыть окно","Светлая тема","Тёмная тема","Синхронизировать диск","Из Android в Exchange","Из Exchange в Android"};
         String[] cmd={"terminal","files","editor","browser","writer","sheet","desktop","left","right","close","light","dark","sync"};
         new AlertDialog.Builder(this).setTitle("Debian  •  XFCE").setItems(names,(dlg,i)->{
             if(engine==null)return;
@@ -341,31 +341,25 @@ public final class Main extends Activity {
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),61);
                 return;
             }
-            if(i==cmd.length+1){engine.requestExport();return;}
+            if(i==cmd.length+1){engine.files.choose();return;}
             command(cmd[i]);
-            if(i==7||i==8){getPreferences(0).edit().putBoolean("light",i==7).apply();theme();}
+            if(cmd[i].equals("light")||cmd[i].equals("dark")){getPreferences(0).edit().putBoolean("light",cmd[i].equals("light")).apply();theme();}
         }).show();
     }
-    byte[] pending;
-    void saveFile(Engine from,byte[] data){
+    void saveFile(Engine from,String data){
         if(engine!=from||from.closing)return;
-        pending=data;
         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
-            .putExtra(Intent.EXTRA_TITLE,"export.bin"),62);
+            .putExtra(Intent.EXTRA_TITLE,data),62);
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(result!=RESULT_OK||data==null||data.getData()==null){pending=null;return;}
-        if(request==61&&engine!=null)engine.importFile(data.getData());
-        if(request==62&&pending!=null){
-            byte[] copy=pending;pending=null;
-            new Thread(()->{
-                try(OutputStream stream=getContentResolver().openOutputStream(data.getData(),"wt")){
-                    stream.write(copy);
-                    runOnUiThread(()->toast("Файл сохранён"));
-                }catch(Exception e){runOnUiThread(()->toast("Ошибка записи: "+e.getMessage()));}
-            }).start();
+        if(engine==null)return;
+        if(result!=RESULT_OK||data==null||data.getData()==null){
+            if(request==62)engine.files.discard();
+            return;
         }
+        if(request==61)engine.files.importFile(data.getData());
+        if(request==62)engine.files.write(data.getData());
     }
 }

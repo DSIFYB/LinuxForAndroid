@@ -1,16 +1,114 @@
-#!/bin/bash
-set -eu
-cd "$HOME/Exchange"
-case "$1" in
-    receive)
-        dest=$(mktemp Android-XXXXXXXX)
-        if base64 -d > "$dest"; then echo "POCKET_IMPORTED $dest"; else rm -f "$dest"; fi;;
-    send)
-        if [[ ! -f export.bin || -L export.bin || $(stat -c %s export.bin) -gt 262144 ]]; then
-            echo POCKET_MISSING
-            exit
-        fi
-        echo POCKET_BEGIN
-        base64 -w 512 export.bin | sed 's/^/POCKET_DATA /'
-        echo POCKET_END;;
-esac
+"""One transfer per connection, running as the desktop user."""
+import hashlib
+import os
+import socket
+import stat
+import sys
+import tempfile
+
+LIMIT = 64 * 1024 * 1024
+BLOCK = 65536
+
+
+def read(n):
+    buf = bytearray()
+    while len(buf) < n:
+        part = sock.recv(n - len(buf))
+        if not part:
+            raise EOFError
+        buf.extend(part)
+    return bytes(buf)
+
+
+def number(n):
+    return n.to_bytes(4, 'big')
+
+
+def name():
+    size = int.from_bytes(read(4), 'big')
+    if not 0 < size <= 255:
+        raise ValueError
+    value = read(size).decode()
+    if not valid(value):
+        raise ValueError
+    return value
+
+
+def valid(value):
+    return (value and not value.startswith('.') and '/' not in value and
+            '\\' not in value and value.isprintable())
+
+
+def send_name(value):
+    data = value.encode()
+    sock.sendall(number(len(data)) + data)
+
+
+def receive():
+    target = name()
+    digest = hashlib.sha256()
+    size = 0
+    with tempfile.NamedTemporaryFile(dir='.', prefix='.partial-') as tmp:
+        while True:
+            n = int.from_bytes(read(4), 'big')
+            if not n:
+                break
+            size += n
+            if n > BLOCK or size > LIMIT:
+                raise ValueError
+            chunk = read(n)
+            digest.update(chunk)
+            tmp.write(chunk)
+        if read(32) != digest.digest():
+            raise ValueError
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        base, ext = os.path.splitext(target)
+        for i in range(1000):
+            dest = target if not i else f'{base} ({i}){ext}'
+            try:
+                os.link(tmp.name, dest)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise FileExistsError
+    send_name(dest)
+
+
+def export():
+    fd = os.open(name(), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as src:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > LIMIT:
+            raise ValueError
+        digest = hashlib.sha256()
+        size = 0
+        while chunk := src.read(BLOCK):
+            size += len(chunk)
+            if size > LIMIT:
+                raise ValueError
+            digest.update(chunk)
+            sock.sendall(number(len(chunk)) + chunk)
+        if size != info.st_size:
+            raise ValueError
+        sock.sendall(number(0) + digest.digest())
+
+
+def listing():
+    count = 0
+    with os.scandir('.') as entries:
+        for entry in entries:
+            if valid(entry.name) and entry.is_file(follow_symlinks=False):
+                send_name(entry.name)
+                count += 1
+                if count == 512:
+                    break
+    sock.sendall(number(0))
+
+
+if __name__ == '__main__':
+    os.fchdir(os.open(os.path.expanduser('~/Exchange'), os.O_DIRECTORY | os.O_NOFOLLOW))
+    with socket.create_connection(('10.0.2.2', int(sys.argv[1])), timeout=45) as sock:
+        sock.sendall(bytes.fromhex(sys.argv[2]))
+        {b'I': receive, b'E': export, b'L': listing}[read(1)]()

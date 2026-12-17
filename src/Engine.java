@@ -17,6 +17,7 @@ final class Engine {
     final Mode mode;
     final File work,lib,aliases;
     final Main app;
+    final Transfers files;
     final ExecutorService queue=Executors.newSingleThreadExecutor();
     final ExecutorService input=Executors.newSingleThreadExecutor();
     final String password;
@@ -29,7 +30,7 @@ final class Engine {
     volatile Rfb rfb;
     int port;
     Engine(Main a,Mode m){
-        app=a;mode=m;
+        app=a;mode=m;files=new Transfers(a,this);
         work=new File(a.getNoBackupFilesDir(),m.name());
         aliases=new File(work,"loader");
         lib=new File(a.getApplicationInfo().nativeLibraryDir);
@@ -144,7 +145,6 @@ final class Engine {
                     continue;
                 }
                 if(arm&&s.equals("POCKET_DISPLAY"))ready=true;
-                if(arm&&exchange(s))continue;
                 if(arm&&s.equals("POCKET_DISPLAY"))log("Подготовка рабочего стола XFCE…");
                 log(s.replace(password,"********"));
                 if(arm&&s.equals("POCKET_LAUNCHED")&&!closing){
@@ -187,7 +187,7 @@ final class Engine {
     }
     void stop(){
         if(closing)return;
-        closing=true;pause(false);
+        closing=true;files.cancel();pause(false);
         if(rfb!=null)rfb.close();
         line(mode==Mode.ARM?"stop":mode==Mode.PC?"poweroff -f":"exit");
         new Thread(()->{
@@ -196,46 +196,5 @@ final class Engine {
                 if(p!=null&&!p.waitFor(20,TimeUnit.SECONDS))p.destroy();
             }catch(InterruptedException ignored){}
         }).start();
-    }
-    private final StringBuilder transfer=new StringBuilder();
-    private volatile boolean expecting;
-    private void notice(String s){app.runOnUiThread(()->app.toast(s));}
-    void importFile(android.net.Uri uri){
-        new Thread(()->{
-            try(InputStream in=app.getContentResolver().openInputStream(uri)){
-                ByteArrayOutputStream data=new ByteArrayOutputStream();
-                byte[] buf=new byte[4096];
-                for(int n;(n=in.read(buf))!=-1;){
-                    if(data.size()+n>262144)throw new IOException("Лимит 256 КиБ");
-                    data.write(buf,0,n);
-                }
-                line("receive\n"+android.util.Base64.encodeToString(data.toByteArray(),0)+"\n.");
-            }catch(Exception e){notice("Импорт • "+e.getMessage());}
-        }).start();
-    }
-    void requestExport(){
-        expecting=true;line("send");
-    }
-    boolean exchange(String s){
-        if(s.startsWith("POCKET_IMPORTED ")){notice("Сохранено в ~/Exchange/"+s.substring(16));return true;}
-        if(!expecting)return false;
-        if(s.equals("POCKET_MISSING")){
-            expecting=false;notice("Нужен файл ~/Exchange/export.bin до 256 КиБ");return true;
-        }
-        if(s.equals("POCKET_BEGIN")){transfer.setLength(0);return true;}
-        if(s.startsWith("POCKET_DATA ")){
-            transfer.append(s.substring(12));
-            if(transfer.length()>350000){expecting=false;notice("Слишком большой файл");}
-            return true;
-        }
-        if(s.equals("POCKET_END")){
-            expecting=false;
-            try{
-                byte[] data=android.util.Base64.decode(transfer.toString(),0);
-                app.runOnUiThread(()->app.saveFile(this,data));
-            }catch(IllegalArgumentException ex){notice("Ошибка передачи");}
-            return true;
-        }
-        return false;
     }
 }
