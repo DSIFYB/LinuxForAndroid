@@ -1,0 +1,35 @@
+name: Publish tested 0.7 APK
+on:
+  push:
+    branches: [publish-v0.7]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LinuxPocket-0.7-debug
+          run-id: 49987047105
+          github-token: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify LinuxPocket.apk
+          mv LinuxPocket.apk LinuxPocket-0.7.apk
+          cat > notes.md <<'END'
+          [Скачать LinuxPocket-0.7.apk](https://github.com/DSIFYB/LinuxForAndroid/releases/download/v0.7/LinuxPocket-0.7.apk)
+
+          В меню «Программы» доступны NetSurf, AbiWord и Gnumeric. Локальная стартовая страница, документы и таблицы работают без сети. Сложные сайты с JavaScript могут не открываться.
+
+          Тестовая сборка Android 10+ ARM64 устанавливается рядом с Linux Pocket 0.6 и создаёт отдельный диск. Оставьте 4 ГиБ свободного места. Для переноса файлов используйте обмен через Android. Сохраните старую версию до завершения переноса. На физическом смартфоне версия 0.7 пока не проверена.
+
+          [Инструкция](https://github.com/DSIFYB/LinuxForAndroid/blob/v0.7/README.md)
+          END
+          echo >> notes.md
+          echo "SHA-256 $(sha256sum LinuxPocket-0.7.apk | cut -d' ' -f1)" >> notes.md
+          gh release create v0.7 LinuxPocket-0.7.apk -R DSIFYB/LinuxForAndroid --target f7e56085a441b815d5d2d73967ec40f6a2fb554d --title 'Linux Pocket Office 0.7 — NetSurf, AbiWord и Gnumeric' --notes-file notes.md
+
