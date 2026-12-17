@@ -44,6 +44,18 @@ def send_name(value):
     sock.sendall(number(len(data)) + data)
 
 
+def numbered_name(base, ext, index):
+    suffix = f' ({index})'
+    # ext4 and the Android protocol both limit a name to 255 UTF-8 bytes.
+    # Preserve the extension unless the extension alone would consume the budget.
+    first = base[0]
+    available = 255 - len(suffix.encode()) - len(first.encode())
+    ext = ext.encode()[:available].decode('utf-8', 'ignore')
+    available = 255 - len((suffix + ext).encode())
+    stem = base.encode()[:available].decode('utf-8', 'ignore')
+    return stem + suffix + ext
+
+
 def receive():
     target = name()
     digest = hashlib.sha256()
@@ -65,7 +77,7 @@ def receive():
         os.fsync(tmp.fileno())
         base, ext = os.path.splitext(target)
         for i in range(1000):
-            dest = target if not i else f'{base} ({i}){ext}'
+            dest = target if not i else numbered_name(base, ext, i)
             try:
                 os.link(tmp.name, dest)
                 break

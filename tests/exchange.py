@@ -49,6 +49,27 @@ class Transfers(unittest.TestCase):
         self.assertEqual(self.call('export', name), stream)
         self.assertEqual(self.call('listing', b''), name+number(0))
 
+    def test_long_duplicate_names_roundtrip(self):
+        for name in ['я' * 125 + 'a.odt', 'a.' + 'я' * 126 + 'a']:
+            self.assertEqual(len(name.encode()), 255)
+            def put(data):
+                payload = field(data) + number(0) + hashlib.sha256(data).digest()
+                reply = self.call('receive', field(name.encode()) + payload)
+                length = int.from_bytes(reply[:4], 'big')
+                self.assertEqual(length, len(reply[4:]))
+                self.assertLessEqual(length, 255)
+                return reply[4:].decode()
+            self.assertEqual(put(b'first'), name)
+            copy = put(b'second')
+            self.assertNotEqual(copy, name)
+            self.assertIn(' (1)', copy)
+            if name.endswith('.odt'):
+                self.assertTrue(copy.endswith('.odt'))
+            self.assertIn(' (2)', put(b'third'))
+            for stored, data in [(name, b'first'), (copy, b'second')]:
+                self.assertEqual(self.call('export', field(stored.encode())),
+                                 field(data) + number(0) + hashlib.sha256(data).digest())
+
     def test_partial(self):
         for body in [field(b'x')+number(0)+bytes(32), number(65537), number(42)+b'z']:
             with self.assertRaises((ValueError, EOFError)):

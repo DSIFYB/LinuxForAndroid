@@ -117,7 +117,7 @@ public final class Main extends Activity {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(dp(20),dp(16),dp(20),dp(20));scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"ARM64   /   0.10   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        label(box,"ARM64   /   0.11   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1);card.setPadding(dp(16),dp(8),dp(16),dp(14));
         android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
@@ -319,6 +319,7 @@ public final class Main extends Activity {
         root.addView(dock);
         LinearLayout row=strip(dock);
         button(row,"☰  Программы",this::apps);
+        button(row,"Обмен",this::exchangeMenu);
         button(row,"Текст",()->{
             EditText field=new EditText(this);
             field.setHint("Введите текст");
@@ -357,6 +358,30 @@ public final class Main extends Activity {
         LinearLayout row=new LinearLayout(this);bar.addView(row);parent.addView(bar);
         return row;
     }
+    void openExchangeHome(){
+        if(engine==null||engine.closing)return;
+        // Works with previously installed guest images; the file manager opens at home.
+        command("files");
+        toast("В домашней папке откройте Exchange");
+    }
+    void importDocument(){
+        if(engine==null||engine.closing)return;
+        try{
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),61);
+        }catch(ActivityNotFoundException e){toast("Не найден системный выбор файлов Android");}
+    }
+    void exchangeMenu(){
+        if(engine==null||engine.closing)return;
+        String[] actions={"Импортировать с телефона","Сохранить из Debian на телефон","Открыть файлы Debian"};
+        new AlertDialog.Builder(this).setTitle("Обмен файлами")
+            .setItems(actions,(d,i)->{
+                if(engine==null||engine.closing)return;
+                if(i==0)importDocument();
+                else if(i==1)engine.files.choose();
+                else openExchangeHome();
+            }).setNegativeButton("Закрыть",null).show();
+    }
     void apps(){
         String[] names={"Firefox ESR","Установить программу","Запустить программу","Проверить интернет","Терминал","Файлы","Текстовый редактор","Браузер · NetSurf","Документы · AbiWord","Таблицы · Gnumeric","Рабочий стол",
             "Окно слева","Окно справа","Закрыть окно","Светлая тема","Тёмная тема","Синхронизировать диск","Из Android в Exchange","Из Exchange в Android"};
@@ -364,8 +389,7 @@ public final class Main extends Activity {
         new AlertDialog.Builder(this).setTitle(classic?"Debian  •  XFCE":"Debian  •  JWM").setItems(names,(dlg,i)->{
             if(engine==null)return;
             if(i==cmd.length){
-                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),61);
+                importDocument();
                 return;
             }
             if(i==cmd.length+1){engine.files.choose();return;}
@@ -376,9 +400,13 @@ public final class Main extends Activity {
     }
     void saveFile(Engine from,String data){
         if(engine!=from||from.closing)return;
-        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
-            .putExtra(Intent.EXTRA_TITLE,data),62);
+        try{
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_TITLE,data),62);
+        }catch(ActivityNotFoundException e){
+            from.files.discard();toast("Не найден системный выбор места сохранения");
+        }
     }
     protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);

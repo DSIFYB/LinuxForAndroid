@@ -2,6 +2,12 @@
 set -eu
 umask 077
 cd "$(dirname "$0")"
+pkg_args=()
+case ${SIDE_BY_SIDE:-0} in
+  0) ;;
+  1) pkg_args=(--rename-manifest-package dev.linuxpocket.desktop.v011) ;;
+  *) echo "SIDE_BY_SIDE must be 0 or 1" >&2; exit 2 ;;
+esac
 python3 tests/exchange.py
 ./fetch.sh
 bash debian/build.sh
@@ -28,7 +34,7 @@ java -Xcheck:jni -Djava.library.path="$out" -cp "$out" dev.linuxpocket.Native
 rustc --target aarch64-linux-android --crate-type cdylib -C linker=rust-lld -C panic=abort -C opt-level=s -C link-arg=-z -C link-arg=max-page-size=16384 native/policy.rs -o "$out/lib/arm64-v8a/libpolicy.so"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$jar:$bt/core-lambda-stubs.jar" -d "$out/classes" src/*.java
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 29 --lib "$jar" --output "$out" "$out"/classes/dev/linuxpocket/*.class
-"$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -0 img -0 bin -0 iso -0 wasm -A assets -o "$out/app.apk"
+"$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml "${pkg_args[@]}" -0 img -0 bin -0 iso -0 wasm -A assets -o "$out/app.apk"
 (cd "$out"; "$bt/aapt" add app.apk classes.dex lib/arm64-v8a/*.so)
 "$bt/zipalign" -f 4 "$out/app.apk" "$out/aligned.apk"
 rm -f "$out/app.apk"
