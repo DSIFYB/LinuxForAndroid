@@ -262,6 +262,68 @@ public final class Main extends Activity {
             ClipData.newPlainText("Linux Pocket · Debian",trace.report()));
         toast("Замеры запуска скопированы");
     }
+    private final PasteDraft paste=new PasteDraft();
+    private AlertDialog textDialog;
+    private EditText textField;
+
+    void openDesktopText(){
+        if(textDialog!=null)return;
+        EditText field=new EditText(this);
+        field.setHint("Введите текст");
+        field.setText(paste.text());
+        field.setSelection(field.length());
+        AlertDialog dialog=new AlertDialog.Builder(this).setView(field)
+            .setPositiveButton("Ввести",null).setNeutralButton("Копировать",null)
+            .setNegativeButton("Закрыть",null).show();
+        textDialog=dialog;textField=field;
+        dialog.setOnDismissListener(d->{if(textDialog==dialog){textDialog=null;textField=null;}});
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+            if(field.length()==0)return;
+            getSystemService(ClipboardManager.class).setPrimaryClip(
+                ClipData.newPlainText("Linux Pocket",field.getText().toString()));
+            toast("Текст скопирован");
+        });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->sendDesktopText());
+        renderPaste();
+    }
+    private boolean textTarget(Desktop target){
+        return target!=null&&desktop==target&&engine!=null&&!engine.closing&&engine.rfb==target.rfb;
+    }
+    private void sendDesktopText(){
+        if(textDialog==null||paste.pending()!=null)return;
+        String value=textField.getText().toString();
+        if(value.isEmpty()){textDialog.dismiss();return;}
+        if(!RfbKeyboard.fits(value)){
+            textField.setError("До "+RfbKeyboard.TEXT_LIMIT+" символов за раз. Большой файл перенесите через «Обмен».");
+            return;
+        }
+        Desktop target=desktop;
+        if(!textTarget(target)){
+            textField.setError("Рабочий стол отключился. Можно скопировать текст перед закрытием.");
+            return;
+        }
+        PasteDraft.Attempt attempt=new PasteDraft.Attempt(target,value);
+        Desktop.TextResult result=target.text(value,written->finishPaste(attempt,written&&textTarget(target)));
+        if(result==Desktop.TextResult.ACCEPTED){paste.accepted(attempt);renderPaste();}
+        else textField.setError(result==Desktop.TextResult.BUSY
+            ?"Предыдущий текст ещё отправляется. Попробуйте снова."
+            :"Рабочий стол отключился. Можно скопировать текст перед закрытием.");
+    }
+    private void renderPaste(){
+        if(textDialog==null)return;
+        boolean sending=paste.pending()!=null;
+        textField.setEnabled(!sending);
+        Button send=textDialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        send.setEnabled(!sending);
+        send.setText(sending?"Передача…":"Ввести");
+        textField.setError(paste.recoverable()
+            ?"Передача прервалась. Часть могла быть введена: проверьте перед повтором или скопируйте текст.":null);
+    }
+    private void finishPaste(PasteDraft.Attempt attempt,boolean socketWritten){
+        if(!paste.finish(attempt,socketWritten)||textDialog==null)return;
+        if(socketWritten)textDialog.dismiss();
+        else renderPaste();
+    }
     Desktop desktop;
     TextView output;
     ScrollView console;
@@ -320,6 +382,7 @@ public final class Main extends Activity {
     }
     void finished(Engine from){
         if(engine!=from)return;
+        finishPaste(paste.pending(),false);
         timer.removeCallbacks(monitor);
         from.files.cancel();dropMeter();engine=null;desktop=null;
         if(from.closing){home();return;}
@@ -331,6 +394,7 @@ public final class Main extends Activity {
     void command(String name){if(engine!=null)engine.line(name);}
     void show(Desktop d){
         if(engine==null||engine.closing||engine.rfb!=d.rfb)return;
+        if(paste.pending()!=null&&paste.pending().desktop!=d)finishPaste(paste.pending(),false);
         desktop=d;
         root.removeAllViews();
         attachMeter();
@@ -342,13 +406,7 @@ public final class Main extends Activity {
         button(row,"☰  Программы",this::apps);
         button(row,"Разработка",this::developmentMenu);
         button(row,"Обмен",this::exchangeMenu);
-        button(row,"Текст",()->{
-            EditText field=new EditText(this);
-            field.setHint("Введите текст");
-            new AlertDialog.Builder(this).setView(field)
-                .setPositiveButton("Ввести",(dlg,id)->d.text(field.getText().toString()))
-                .setNegativeButton("Отмена",null).show();
-        });
+        button(row,"Текст",this::openDesktopText);
         button(row,"↵",()->d.tap(0xff0d));
         button(row,"Окна",()->command("next"));
         button(row,"Клавиши",()->dock.getChildAt(1).setVisibility(

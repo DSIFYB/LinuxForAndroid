@@ -105,6 +105,12 @@ final class Rfb {
     synchronized void pointer(int mask,int x,int y)throws IOException{
         out.writeByte(5);out.writeByte(mask);out.writeShort(x);out.writeShort(y);
     }
+    void text(String value,int[] releases)throws IOException{
+        RfbKeyboard.send(value,releases,this::keyboardBlock);
+    }
+    private synchronized void keyboardBlock(byte[] block,int bytes)throws IOException{
+        out.write(block,0,bytes);
+    }
     synchronized void key(int code,boolean down)throws IOException{
         out.writeByte(4);out.writeBoolean(down);out.writeShort(0);out.writeInt(code);
     }
