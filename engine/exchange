@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+cd "$HOME/Exchange"
+case "$1" in
+    receive)
+        dest=$(mktemp Android-XXXXXXXX)
+        if base64 -d > "$dest"; then echo "POCKET_IMPORTED $dest"; else rm -f "$dest"; fi;;
+    send)
+        if [[ ! -f export.bin || -L export.bin || $(stat -c %s export.bin) -gt 262144 ]]; then
+            echo POCKET_MISSING
+            exit
+        fi
+        echo POCKET_BEGIN
+        base64 -w 512 export.bin | sed 's/^/POCKET_DATA /'
+        echo POCKET_END;;
+esac

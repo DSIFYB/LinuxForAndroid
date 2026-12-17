@@ -24,7 +24,7 @@ public final class Main extends Activity {
     final Handler timer=new Handler(Looper.getMainLooper());
     final Runnable monitor=new Runnable(){
         public void run(){
-            if(web==null||hidden)return;
+            if(hidden||(web==null&&engine==null))return;
             throttle();
             timer.postDelayed(this,5000);
         }
@@ -35,7 +35,7 @@ public final class Main extends Activity {
         return budget(info.lowMemory?0:(int)(info.availMem>>20),
             power.getCurrentThermalStatus(),power.isPowerSaveMode(),hidden);
     }
-    void throttle(){js("suspend("+(limit()==0)+")");}
+    void throttle(){if(engine!=null&&!engine.closing)engine.pause(limit()==0);js("suspend("+(limit()==0)+")");}
     protected void onCreate(Bundle b){
         super.onCreate(b);
         power=getSystemService(PowerManager.class);
@@ -50,21 +50,33 @@ public final class Main extends Activity {
     }
     protected void onResume(){
         super.onResume();hidden=false;
+        if(engine!=null)monitor.run();
         if(web!=null){web.onResume();monitor.run();}
     }
     protected void onPause(){
-        hidden=true;timer.removeCallbacks(monitor);
+        hidden=true;if(engine!=null&&!engine.closing){commandIfArm();engine.pause(true);}timer.removeCallbacks(monitor);
         if(web!=null){throttle();web.onPause();}
         super.onPause();
     }
+    void commandIfArm(){if(engine.mode==Engine.Mode.ARM)command("sync");}
     void close(){
         timer.removeCallbacks(monitor);
         root.removeAllViews();
         if(web!=null){web.destroy();web=null;}
     }
-    protected void onDestroy(){close();super.onDestroy();}
+    protected void onDestroy(){if(engine!=null)engine.stop();close();super.onDestroy();}
     public void onBackPressed(){
-        if(web==null){super.onBackPressed();return;}
+        if(engine!=null){
+            if(desktop!=null&&dock.getVisibility()==View.GONE){
+                dock.setVisibility(View.VISIBLE);command("full");
+                if(Build.VERSION.SDK_INT>=30)getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
+                return;
+            }
+            new AlertDialog.Builder(this).setMessage("Завершить сеанс? Сохраните открытые документы.")
+                .setPositiveButton("Завершить",(dlg,i)->{if(engine!=null){engine.stop();toast("Завершение…");}})
+                .setNegativeButton("Отмена",null).show();return;
+        }
+        if(web==null){if(output!=null)home();else super.onBackPressed();return;}
         new AlertDialog.Builder(this).setMessage("Закрыть Linux? Изменения после последнего снимка пропадут.")
             .setPositiveButton("Закрыть",(d,n)->home()).setNegativeButton("Отмена",null).show();
     }
@@ -75,14 +87,25 @@ public final class Main extends Activity {
     }
     void label(LinearLayout box,String s,int size){
         TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setPadding(0,24,0,24);
-        t.setTextColor(size>22?0xff7ee8cf:0xffe6edf7);box.addView(t);
+        t.setTextColor(light?(size>22?0xff006956:0xff102131):size>22?0xff7ee8cf:0xffe6edf7);box.addView(t);
     }
     void home(){
-        close();
+        close();theme();output=null;console=null;desktop=null;dock=null;
         ScrollView scroll=new ScrollView(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(48,48,48,48);scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
+        label(box,"ARM64   /   0.6   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        label(box,"Debian 12  ·  XFCE",24);
+        label(box,"Графическая машина ARM64 с диском 2 ГиБ. Данные останутся после выключения.",16);
+        button(box,"Запустить рабочий стол",()->launch(Engine.Mode.ARM));
+        LinearLayout tools=new LinearLayout(this);box.addView(tools);
+        button(tools,"ARM64 Shell",()->launch(Engine.Mode.TOOLS));
+        button(tools,"x86-64",()->launch(Engine.Mode.PC));
+        button(box,light?"Тёмная тема":"Светлая тема",()->{
+            getPreferences(0).edit().putBoolean("light",!light).apply();home();
+        });
+        label(box,"Облегчённые системы  ·  i386",20);
         debian=getPreferences(0).getBoolean("debian",true);
         RadioGroup systems=new RadioGroup(this);
         for(boolean d:new boolean[]{true,false}){
@@ -167,5 +190,149 @@ public final class Main extends Activity {
         button(row,"Выход",this::onBackPressed);
         web.loadUrl(ORIGIN+"index.html?ram="+ram+"&os="+(debian?"debian":"tiny")+(fresh?"#new":""));
         monitor.run();
+    }
+    Engine engine;
+    Desktop desktop;
+    TextView output;
+    ScrollView console;
+    LinearLayout dock;
+    boolean light;
+    int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
+    void theme(){
+        light=getPreferences(0).getBoolean("light",false);
+        root.setBackgroundColor(light?0xffeef3f6:0xff101b27);
+    }
+    void launch(Engine.Mode mode){
+        close();
+        engine=new Engine(this,mode);
+        console=new ScrollView(this);
+        output=new TextView(this);
+        output.setTypeface(android.graphics.Typeface.MONOSPACE);
+        output.setTextColor(light?0xff102131:0xffc7f5e5);
+        output.setPadding(dp(14),dp(16),dp(14),dp(16));
+        output.setTextIsSelectable(true);
+        console.addView(output);
+        root.addView(console,new LinearLayout.LayoutParams(-1,0,1));
+        if(mode!=Engine.Mode.ARM){
+            LinearLayout row=new LinearLayout(this);
+            EditText field=new EditText(this);
+            field.setSingleLine(true);field.setHint("Команда");
+            field.setTextColor(light?0xff102131:0xffeeeeee);
+            field.setHintTextColor(0xff8296a3);
+            row.addView(field,new LinearLayout.LayoutParams(0,-2,1));
+            Runnable send=()->{
+                String s=field.getText().toString();
+                if(engine==null||engine.process==null)return;
+                engine.line(s);field.setText("");
+                if(mode==Engine.Mode.TOOLS)report(engine,"$ "+s);
+            };
+            field.setOnEditorActionListener((v,a,e)->{send.run();return true;});
+            button(row,"↵",send);
+            button(row,"Выход",this::onBackPressed);
+            root.addView(row);
+        }else{
+            button(root,"Отменить запуск",this::onBackPressed);
+            report(engine,"Debian ARM64  /  XFCE\nПервый запуск может занять несколько минут.");
+        }
+        engine.start();monitor.run();
+    }
+    void report(Engine from,String line){
+        if(engine!=from||output==null)return;
+        if(output.length()>12000)output.setText(output.getText().subSequence(6000,output.length()));
+        output.append(line+"\n");
+        console.post(()->{if(console!=null)console.fullScroll(View.FOCUS_DOWN);});
+    }
+    void finished(Engine from){
+        if(engine!=from)return;
+        timer.removeCallbacks(monitor);
+        engine=null;desktop=null;
+        if(from.closing){home();return;}
+        root.removeAllViews();
+        root.addView(console,new LinearLayout.LayoutParams(-1,0,1));
+        button(root,"На главную",this::home);
+    }
+    void command(String name){if(engine!=null)engine.line(name);}
+    void show(Desktop d){
+        if(engine==null||engine.closing||engine.rfb!=d.rfb)return;
+        desktop=d;
+        root.removeAllViews();
+        root.addView(d,new LinearLayout.LayoutParams(-1,0,1));
+        dock=new LinearLayout(this);
+        dock.setOrientation(1);
+        root.addView(dock);
+        LinearLayout row=strip(dock);
+        button(row,"☰  Программы",this::apps);
+        button(row,"Текст",()->{
+            EditText field=new EditText(this);
+            field.setHint("Введите текст");
+            new AlertDialog.Builder(this).setView(field)
+                .setPositiveButton("Ввести",(dlg,id)->d.text(field.getText().toString()))
+                .setNegativeButton("Отмена",null).show();
+        });
+        button(row,"↵",()->d.tap(0xff0d));
+        button(row,"Окна",()->command("next"));
+        button(row,"Клавиши",()->dock.getChildAt(1).setVisibility(
+            dock.getChildAt(1).getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE));
+        button(row,"Тачпад",()->{d.pad=!d.pad;toast(d.pad?"Тачпад":"Прямое касание");});
+        button(row,"Масштаб 1×",d::reset);
+        button(row,"На весь экран",()->{
+            command("full");dock.setVisibility(View.GONE);
+            if(Build.VERSION.SDK_INT>=30)getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
+            toast("Назад — вернуть панель");
+        });
+        button(row,"Выход",this::onBackPressed);
+        LinearLayout keys=strip(dock);
+        String[] names={"Ctrl","Alt","Shift","Esc","Tab","⌫","Del","←","↑","↓","→","Home","End"};
+        int[] codes={0xffe3,0xffe9,0xffe1,0xff1b,0xff09,0xff08,0xffff,0xff51,0xff52,0xff54,0xff53,0xff50,0xff57};
+        for(int i=0;i<names.length;i++){
+            int n=i;button(keys,names[n],()->{if(n<3)d.toggle(codes[n]);else d.tap(codes[n]);});
+        }
+        for(int i=1;i<=12;i++){int code=0xffbd+i;button(keys,"F"+i,()->d.tap(code));}
+        dock.getChildAt(1).setVisibility(View.GONE);
+        if(light)command("light");
+    }
+    LinearLayout strip(LinearLayout parent){
+        HorizontalScrollView bar=new HorizontalScrollView(this);
+        LinearLayout row=new LinearLayout(this);bar.addView(row);parent.addView(bar);
+        return row;
+    }
+    void apps(){
+        String[] names={"Терминал","Файлы","Текстовый редактор","Рабочий стол",
+            "Окно слева","Окно справа","Закрыть окно","Светлая тема","Тёмная тема","Синхронизировать диск","Из Android в Exchange","Сохранить Exchange/export.bin"};
+        String[] cmd={"terminal","files","editor","desktop","left","right","close","light","dark","sync"};
+        new AlertDialog.Builder(this).setTitle("Debian  •  XFCE").setItems(names,(dlg,i)->{
+            if(engine==null)return;
+            if(i==10){
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),61);
+                return;
+            }
+            if(i==11){engine.requestExport();return;}
+            command(cmd[i]);
+            if(i==7||i==8){getPreferences(0).edit().putBoolean("light",i==7).apply();theme();}
+        }).show();
+    }
+    byte[] pending;
+    void saveFile(Engine from,byte[] data){
+        if(engine!=from||from.closing)return;
+        pending=data;
+        startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE,"export.bin"),62);
+    }
+    protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(result!=RESULT_OK||data==null||data.getData()==null){pending=null;return;}
+        if(request==61&&engine!=null)engine.importFile(data.getData());
+        if(request==62&&pending!=null){
+            byte[] copy=pending;pending=null;
+            new Thread(()->{
+                try(OutputStream stream=getContentResolver().openOutputStream(data.getData(),"wt")){
+                    stream.write(copy);
+                    runOnUiThread(()->toast("Файл сохранён"));
+                }catch(Exception e){runOnUiThread(()->toast("Ошибка записи: "+e.getMessage()));}
+            }).start();
+        }
     }
 }

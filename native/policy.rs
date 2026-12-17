@@ -55,3 +55,58 @@ fn guest_limits() {
     assert_eq!(select(256,192,1),192);
     assert_eq!(select(192,256,1),0);
 }
+
+#[no_mangle]
+pub extern "system" fn Java_dev_linuxpocket_Engine_resources(
+    _env: usize, _class: usize, free: i32, heat: i32, saving: u8, arm: u8,
+) -> i32 {
+    if heat >= 3 || free < if arm != 0 { 1250 } else { 700 } { return 0; }
+    let low = saving != 0 || heat >= 2 || free < 2000;
+    let ram = if arm == 0 { 384 } else if low { 768 } else { 1024 };
+    (ram << 8) | if low { 1 } else { 2 }
+}
+
+fn expand(src: &[u8], dst: &mut [u32]) {
+    for (p, pair) in dst.iter_mut().zip(src.chunks_exact(2)) {
+        let v = u16::from_le_bytes([pair[0],pair[1]]) as u32;
+        let rgb = ((v & 0xf800)<<8) | ((v & 0x7e0)<<5) | ((v & 31)<<3);
+        *p = 0xff000000 | rgb | ((rgb >> 5) & 0x070007) | ((rgb >> 6) & 0x000300);
+    }
+}
+
+// JNI 1.2 function table slots defined by the JNI specification. No allocations
+// or blocking calls while the primitive arrays are pinned.
+#[no_mangle]
+pub unsafe extern "system" fn Java_dev_linuxpocket_Pixels_expand(
+    env: *const *const usize, _class: usize, bytes: usize, ints: usize, count: i32,
+) -> u8 {
+    type Env = *const *const usize;
+    type Length = unsafe extern "system" fn(Env,usize)->i32;
+    type Pin = unsafe extern "system" fn(Env,usize,*mut u8)->*mut u8;
+    type Release = unsafe extern "system" fn(Env,usize,*mut u8,i32);
+    if bytes==0 || ints==0 || count<=0 {return 0}
+    let length:Length=core::mem::transmute(*(*env).add(171));
+    if count>length(env,bytes)/2 || count>length(env,ints) {return 0}
+    let pin:Pin=core::mem::transmute(*(*env).add(222));
+    let release:Release=core::mem::transmute(*(*env).add(223));
+    let a=pin(env,bytes,core::ptr::null_mut());
+    if a.is_null(){return 0}
+    let b=pin(env,ints,core::ptr::null_mut());
+    if !b.is_null(){
+        expand(core::slice::from_raw_parts(a,count as usize*2),
+               core::slice::from_raw_parts_mut(b.cast(),count as usize));
+        release(env,ints,b,0);
+    }
+    release(env,bytes,a,2);
+    (!b.is_null()) as u8
+}
+
+#[test]
+fn pixel_and_power() {
+    let mut dst=[0;4];
+    expand(&[0,248,224,7,31,0,255,255],&mut dst);
+    assert_eq!(dst,[0xffff0000,0xff00ff00,0xff0000ff,0xffffffff]);
+    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,0,0,1),1024*256+2);
+    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,2,0,1),768*256+1);
+    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,500,0,0,1),0);
+}

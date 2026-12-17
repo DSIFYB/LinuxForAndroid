@@ -8,3 +8,7 @@ assets/LICENSE
 
 .deb-cache/
 assets/debian.img
+.engine/
+assets/aliases.txt
+assets/*.img
+assets/*.gz

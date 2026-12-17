@@ -12,14 +12,19 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 mkdir "$out/classes"
 mkdir -p "$out/lib/arm64-v8a"
+bash engine/prepare.sh "$out/lib/arm64-v8a"
 rustc --test native/policy.rs -o "$out/check"
 "$out/check"
+rustc --crate-type cdylib -C panic=abort -C opt-level=s native/policy.rs -o "$out/libpolicy.so"
+java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/Native.java src/Pixels.java
+java -Xcheck:jni -Djava.library.path="$out" -cp "$out" dev.linuxpocket.Native
 rustc --target aarch64-linux-android --crate-type cdylib -C linker=rust-lld -C panic=abort -C opt-level=s -C link-arg=-z -C link-arg=max-page-size=16384 native/policy.rs -o "$out/lib/arm64-v8a/libpolicy.so"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$jar:$bt/core-lambda-stubs.jar" -d "$out/classes" src/*.java
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 29 --lib "$jar" --output "$out" "$out"/classes/dev/linuxpocket/*.class
 "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -0 img -0 bin -0 iso -0 wasm -A assets -o "$out/app.apk"
-(cd "$out"; "$bt/aapt" add app.apk classes.dex lib/arm64-v8a/libpolicy.so)
+(cd "$out"; "$bt/aapt" add app.apk classes.dex lib/arm64-v8a/*.so)
 "$bt/zipalign" -f 4 "$out/app.apk" "$out/aligned.apk"
+rm -f "$out/app.apk"
 key=${KEYSTORE:-$HOME/.android/pocket-debug.jks}
 mkdir -p "$(dirname "$key")"
 if [[ ! -f $key ]]; then

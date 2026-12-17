@@ -1,0 +1,5 @@
+#!/bin/bash
+Xtigervnc :1 -geometry "$SIZE" -depth 24 -localhost no -rfbport 5901 -SecurityTypes VncAuth -PasswordFile "$XDG_RUNTIME_DIR/pass" -nolisten tcp -AlwaysShared &
+until xset q >/dev/null 2>&1; do sleep 1; done
+echo POCKET_DISPLAY
+exec dbus-run-session -- /usr/local/bin/desktop

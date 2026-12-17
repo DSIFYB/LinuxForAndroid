@@ -1,0 +1,13 @@
+#!/bin/busybox sh
+/bin/busybox --install -s /bin
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+for m in virtio virtio_ring virtio_mmio virtio_blk failover net_failover virtio_net virtio-rng; do
+    insmod /$m.ko || echo "module $m unavailable"
+done
+for n in 1 2 3 4 5; do [ -b /dev/vda ] && break; sleep 1; done
+mount -t ext4 -o noatime /dev/vda /new || exec sh
+for d in dev proc sys; do mount --move /$d /new/$d; done
+exec switch_root /new /sbin/pocket
