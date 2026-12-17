@@ -1,4 +1,5 @@
 #!/bin/bash
+source /usr/local/bin/metrics
 export PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=/root TERM=linux LANG=C.UTF-8
 hostname pocket
 export NO_AT_BRIDGE=1 LANGUAGE=ru SHELL=/bin/bash
@@ -44,6 +45,7 @@ busybox stty -echo
 while true; do
     if ! read -r action; then sleep 1; continue; fi
     case "$action" in
+        stats) metrics;;
         check)
             echo POCKET_CHECK
             LC_ALL=C apt-get check && echo POCKET_APT_OK

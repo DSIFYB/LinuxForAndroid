@@ -15,7 +15,7 @@ done
 python3 debian/image.py "$tmp" "$out/init.img"
 cp "$root"/boot/vmlinuz-* "$out/kernel.bin"
 install -m755 engine/pocket "$root/sbin/pocket"
-for f in exchange action session desktop; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
+for f in exchange action session desktop metrics; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
 glib-compile-schemas "$root/usr/share/glib-2.0/schemas"
 update-mime-database "$root/usr/share/mime" 2>/dev/null
 chmod 755 "$root/opt"

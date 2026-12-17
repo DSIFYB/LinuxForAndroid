@@ -13,6 +13,8 @@ trap 'rm -rf "$out"' EXIT
 mkdir "$out/classes"
 mkdir -p "$out/lib/arm64-v8a"
 bash engine/prepare.sh "$out/lib/arm64-v8a"
+java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/UsageTest.java src/Usage.java
+java -cp "$out" dev.linuxpocket.UsageTest
 rustc --test native/policy.rs -o "$out/check"
 "$out/check"
 rustc --crate-type cdylib -C panic=abort -C opt-level=s native/policy.rs -o "$out/libpolicy.so"

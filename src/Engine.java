@@ -21,6 +21,10 @@ final class Engine {
     final ExecutorService input=Executors.newSingleThreadExecutor();
     final String password;
     volatile Process process;
+    volatile boolean ready;
+    volatile String stats="";
+    volatile long statsAt;
+    final Usage usage=new Usage();
     volatile boolean closing, paused;
     volatile Rfb rfb;
     int port;
@@ -134,6 +138,12 @@ final class Engine {
         try(BufferedReader br=new BufferedReader(new InputStreamReader(process.getInputStream()))){
             String s;
             while((s=br.readLine())!=null){
+                if(arm&&s.startsWith("POCKET_STATS ")){
+                    String value=usage.guest(s);
+                    if(value!=null){stats=value;statsAt=android.os.SystemClock.elapsedRealtime();}
+                    continue;
+                }
+                if(arm&&s.equals("POCKET_DISPLAY"))ready=true;
                 if(arm&&exchange(s))continue;
                 if(arm&&s.equals("POCKET_DISPLAY"))log("Подготовка рабочего стола XFCE…");
                 log(s.replace(password,"********"));
