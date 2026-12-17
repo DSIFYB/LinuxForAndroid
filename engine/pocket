@@ -26,12 +26,16 @@ export XDG_CURRENT_DESKTOP=XFCE
 for word in $(cat /proc/cmdline); do
     case "$word" in
         pocket.desktop=xfce) export POCKET_DESKTOP=xfce;;
+        pocket.relay=*) relay=${word#*=};;
         pocket.dns=*) dns=${word#*=};;
         pocket.pass=*) password=${word#*=};;
         pocket.size=*) size=${word#*=};;
     esac
 done
-if [[ $dns =~ ^[0-9.]+$ ]]; then
+if [[ $relay =~ ^[0-9]{1,5}:[0-9a-f]{32}$ ]]; then
+    echo 'nameserver 127.0.0.1' >/etc/resolv.conf
+    python3 -I -S /usr/local/bin/dns "$relay" &
+elif [[ $dns =~ ^[0-9.]+$ ]]; then
     printf 'nameserver %s\nnameserver 10.0.2.3\noptions timeout:2 attempts:2\n' "$dns" >/etc/resolv.conf
 else
     echo 'nameserver 10.0.2.3' >/etc/resolv.conf

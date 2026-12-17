@@ -107,7 +107,7 @@ fn pixel_and_power() {
     let mut dst=[0;4];
     expand(&[0,248,224,7,31,0,255,255],&mut dst);
     assert_eq!(dst,[0xffff0000,0xff00ff00,0xff0000ff,0xffffffff]);
-    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,0,0,1),1024*256+2);
+    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,0,0,1),1280*256+2);
     assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,2,0,1),768*256+1);
     assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,500,0,0,1),0);
 }

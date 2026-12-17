@@ -1,0 +1,40 @@
+# Single local DNS stub used only for Android networks without an IPv4 resolver.
+import os
+import select
+import socket
+import sys
+import time
+
+port, key = sys.argv[1].split(':')
+key = key.encode('ascii')
+local = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+local.bind(('127.0.0.1', 53))
+os.setgroups([])
+os.setgid(65534)
+os.setuid(65534)
+pending = {}
+while True:
+    ready, _, _ = select.select([local, *pending], [], [], 1 if pending else None)
+    for channel in ready:
+        try:
+            if channel is local:
+                packet, addr = local.recvfrom(4096)
+                if len(packet) < 12 or len(pending) >= 32:
+                    continue
+                client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                client.connect(('10.0.2.2', int(port)))
+                client.send(key + packet)
+                pending[client] = (time.monotonic(), addr, packet[:2])
+            else:
+                reply = channel.recv(4128)
+                _, addr, ident = pending[channel]
+                if reply.startswith(key + ident):
+                    local.sendto(reply[32:], addr)
+                    del pending[channel]
+                    channel.close()
+        except OSError:
+            continue
+    for channel, (start, _, _) in list(pending.items()):
+        if time.monotonic() - start > 5:
+            del pending[channel]
+            channel.close()

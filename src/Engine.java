@@ -44,6 +44,7 @@ final class Engine {
         finally{
             if(process!=null&&process.isAlive())process.destroy();
             if(rfb!=null)rfb.close();
+            if(relay!=null)relay.close();
             queue.shutdown();input.shutdown();
             app.runOnUiThread(()->app.finished(this));
         }
@@ -86,7 +87,8 @@ final class Engine {
         }catch(Exception e){tmp.delete();throw e;}
         if(!tmp.renameTo(out))throw new IOException("Не удалось сохранить "+name);
     }
-    String networkArgs(){
+    DnsRelay relay;
+    String networkArgs()throws IOException{
         try{
             android.net.ConnectivityManager cm=app.getSystemService(android.net.ConnectivityManager.class);
             android.net.LinkProperties links=cm.getLinkProperties(cm.getActiveNetwork());
@@ -97,7 +99,8 @@ final class Engine {
                 }
             }
         }catch(SecurityException ignored){}
-        return "";
+        relay=new DnsRelay();
+        return relay.start();
     }
     void launch()throws Exception{
         if(!aliases.mkdirs()&&!aliases.isDirectory())throw new IOException("Недоступен каталог среды");
