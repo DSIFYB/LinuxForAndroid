@@ -7,7 +7,7 @@ cache=Path(os.environ.get('ENGINE_CACHE','.engine')).resolve()
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp)
     subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',temp,
-                    'src/Rfb.java','tests/Frame.java','src/Usage.java','tests/UsageTest.java'],check=True)
+                    'src/Exchange.java','tests/ExchangeTest.java','src/Rfb.java','tests/Frame.java','src/Usage.java','tests/UsageTest.java'],check=True)
     pc=['qemu-system-x86_64','-L',str(assets),'-machine','pc','-cpu','max','-m','384',
         '-nodefaults','-kernel',str(assets/'pc.bin'),'-initrd',str(assets/'pc.img'),
         '-append','console=ttyS0 loglevel=3','-display','none','-monitor','none',
@@ -64,8 +64,13 @@ with tempfile.TemporaryDirectory() as temp:
         wait('POCKET_APT_OK')
         wait('Hello, world!')
         wait('uid=0(root)')
-        send('receive\nSGVsbG8K\n.')
-        wait('POCKET_IMPORTED')
+        with subprocess.Popen(['java','-cp',temp,'dev.linuxpocket.ExchangeTest'],
+                              stdout=subprocess.PIPE,text=True) as transfer:
+            for cmd in transfer.stdout:
+                if not cmd.startswith('transfer '):raise RuntimeError('Invalid transfer request')
+                send(cmd.strip())
+            if transfer.wait():raise RuntimeError('Exchange round trip failed')
+        print('OK binary exchange',flush=True)
         wait('POCKET_WORKSPACE')
         for width in [768,1280]:
             subprocess.run(['java','-cp',temp,'dev.linuxpocket.Frame',port,password,

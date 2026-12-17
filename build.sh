@@ -2,6 +2,7 @@
 set -eu
 umask 077
 cd "$(dirname "$0")"
+python3 tests/exchange.py
 ./fetch.sh
 bash debian/build.sh
 sha256sum -c SHA256SUMS

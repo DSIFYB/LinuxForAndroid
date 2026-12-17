@@ -51,22 +51,17 @@ while true; do
             LC_ALL=C apt-get check && echo POCKET_APT_OK
             if [ -f /opt/hello.deb ]; then LC_ALL=C apt-get -y install /opt/hello.deb && LC_ALL=C hello; fi
             busybox su -p pocket -c 'sudo -n id'
-            for f in /home/pocket/Exchange/Android-*; do
+            for f in /home/pocket/Exchange/Android-test.bin; do
                 if [[ -f "$f" && ! -L "$f" && $(head -c 6 "$f") = Hello ]]; then
                     echo POCKET_PERSISTED
                     break
                 fi
             done
             echo POCKET_CHECK_END;;
-        receive)
-            tmp=$(mktemp)
-            while IFS= read -r part; do
-                [[ "$part" = "." ]] && break
-                printf '%s' "$part" >> "$tmp"
-            done
-            busybox su -p pocket -c '/usr/local/bin/exchange receive' < "$tmp"
-            rm -f "$tmp";;
-        send) busybox su -p pocket -c '/usr/local/bin/exchange send';;
+        transfer\ *)
+            if [[ $action =~ ^transfer[[:space:]]([0-9]{1,5})[[:space:]]([a-f0-9]{32})$ ]]; then
+                busybox su -p pocket -c "python3 -I -S /usr/local/bin/exchange ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" &
+            fi;;
         stop) sync; poweroff -f;;
         sync) sync; echo POCKET_SYNC;;
         terminal|files|editor|browser|writer|sheet|windows|left|right|full|next|close|desktop|light|dark)

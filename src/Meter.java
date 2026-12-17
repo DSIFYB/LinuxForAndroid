@@ -31,7 +31,7 @@ final class Meter extends TextView {
     }
     void copyReport(){
         if(history.isEmpty()){app.toast("Дождитесь первого замера");return;}
-        String report="Linux Pocket Monitor 0.8 · CPU / RSS, МиБ · пик с начала замеров\n"+
+        String report="Linux Pocket Exchange 0.9 · CPU / RSS, МиБ · пик с начала замеров\n"+
             String.join("\n\n",history);
         app.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
             android.content.ClipData.newPlainText("Linux Pocket",report));
