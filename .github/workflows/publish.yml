@@ -1,7 +1,7 @@
-name: Publish tested Linux Pocket 0.11 APK
+name: Publish tested Linux Pocket 1.0 APK
 on:
   push:
-    branches: [publish-v0.11]
+    branches: [publish-v1.0-rc.1]
 permissions:
   actions: read
   contents: write
@@ -11,26 +11,28 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: LinuxPocket-0.11-debug
-          run-id: 50131384223
+          name: LinuxPocket-1.0-debug
+          run-id: 50135888608
           github-token: ${{ github.token }}
       - env:
           GH_TOKEN: ${{ github.token }}
-          TARGET: 4f7a11ac6d96369d6a3f9c8791773e8a78fba4c1
+          TARGET: 02712213d05ffdddc43784a8680482b6025ea1b9
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = 84868fab79281be1a645d04ad66bc38e6e0a1fbc
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = 9ca17c932c7118eddc8652570da8099a2e65f459
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs LinuxPocket.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging LinuxPocket.apk > package.txt
-          grep -F "package: name='dev.linuxpocket.desktop.v011' versionCode='11' versionName='0.11'" package.txt
+          grep -F "package: name='dev.linuxpocket.desktop.v100' versionCode='100' versionName='1.0'" package.txt
           grep -F "launchable-activity: name='dev.linuxpocket.Main'" package.txt
-          mv LinuxPocket.apk LinuxPocket-0.11.apk
-          sha256sum LinuxPocket-0.11.apk > LinuxPocket-0.11.apk.sha256
+          mv LinuxPocket.apk LinuxPocket-1.0.apk
+          sha256sum LinuxPocket-1.0.apk > LinuxPocket-1.0.apk.sha256
           cat > notes.md <<'END'
-          Тестовая сборка Android 10+ (ARM64). В нижней панели Debian появилась кнопка «Обмен» для импорта и экспорта документов. Повторный импорт предельно длинных имён UTF-8 теперь сохраняет обе копии. Старое меню обмена сохранено.
+          Кандидат 1.0 для Android 10+ (ARM64). Проверка на физическом Samsung S25 FE ещё впереди.
 
-          APK устанавливается рядом с 0.10 и 0.9 и создаёт отдельный гостевой диск. Прежние файлы остаются в старой версии: экспортируйте нужные копии в Android и импортируйте их в 0.11. Не удаляйте старую версию и не очищайте её данные до проверки.
+          • «Разработка»: терминал, папка проектов, редактор, шаблоны Python и C/CMake; Git и инструменты сборки устанавливаются по явному подтверждению через APT.
+          • Опциональный профиль на Rust: до 3 vCPU и 1536 МиБ при достаточном запасе памяти и нормальном состоянии телефона. Приложение может выбрать обычный профиль. Фактическое ускорение не измерено.
+          • Пройдены [проверки GitHub](https://github.com/DSIFYB/LinuxForAndroid/actions/runs/50135888608). Отдельно в ARM64 Debian на QEMU проверены старт Python-проекта, документ после перезапуска и локальная страница Firefox. VS Code на телефоне не проверялся.
 
-          Пройдены [проверки GitHub](https://github.com/DSIFYB/LinuxForAndroid/actions/runs/50131384223): сборка Android, нативные тесты, запуск гостей QEMU и снимок Debian. Физический Samsung S25 FE не проверялся.
+          APK устанавливается рядом с 0.11 и создаёт отдельный гостевой диск. Не удаляйте старую версию и не очищайте данные; переносите копии через «Обмен». Этот APK подписан тестовым ключом сборки, бесшовное обновление на будущий APK не гарантируется.
           END
-          gh release create v0.11 LinuxPocket-0.11.apk LinuxPocket-0.11.apk.sha256 -R "$GITHUB_REPOSITORY" --target "$TARGET" --prerelease --title 'Linux Pocket Desktop 0.11 — обмен файлами' --notes-file notes.md
+          gh release create v1.0-rc.1 LinuxPocket-1.0.apk LinuxPocket-1.0.apk.sha256 -R "$GITHUB_REPOSITORY" --target "$TARGET" --prerelease --title 'Linux Pocket Desktop 1.0 RC1 — среда разработки' --notes-file notes.md
