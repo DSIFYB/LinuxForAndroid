@@ -3,6 +3,12 @@ export DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/bus-address")
 case "$1" in
 terminal) xterm -fa "DejaVu Sans Mono" -fs 14;;
 editor) mousepad;;
+browser) exec netsurf-gtk file:///opt/start.html;;
+writer) exec abiword;;
+sheet) exec gnumeric;;
+windows) wmctrl -lx | while read -r id desk class host title; do
+    printf "POCKET_WINDOW %s %s\n" "$class" "$title"
+done;;
 files) thunar;;
 full) wmctrl -r :ACTIVE: -b toggle,fullscreen;;
 close) wmctrl -c :ACTIVE:;;

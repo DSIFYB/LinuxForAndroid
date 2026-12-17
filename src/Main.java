@@ -95,7 +95,7 @@ public final class Main extends Activity {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(48,48,48,48);scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"ARM64   /   0.6   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        label(box,"ARM64   /   0.7   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
         label(box,"Debian 12  ·  XFCE",24);
         label(box,"Графическая машина ARM64 с диском 2 ГиБ. Данные останутся после выключения.",16);
         button(box,"Запустить рабочий стол",()->launch(Engine.Mode.ARM));
@@ -298,17 +298,17 @@ public final class Main extends Activity {
         return row;
     }
     void apps(){
-        String[] names={"Терминал","Файлы","Текстовый редактор","Рабочий стол",
+        String[] names={"Терминал","Файлы","Текстовый редактор","Браузер · NetSurf","Документы · AbiWord","Таблицы · Gnumeric","Рабочий стол",
             "Окно слева","Окно справа","Закрыть окно","Светлая тема","Тёмная тема","Синхронизировать диск","Из Android в Exchange","Сохранить Exchange/export.bin"};
-        String[] cmd={"terminal","files","editor","desktop","left","right","close","light","dark","sync"};
+        String[] cmd={"terminal","files","editor","browser","writer","sheet","desktop","left","right","close","light","dark","sync"};
         new AlertDialog.Builder(this).setTitle("Debian  •  XFCE").setItems(names,(dlg,i)->{
             if(engine==null)return;
-            if(i==10){
+            if(i==cmd.length){
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),61);
                 return;
             }
-            if(i==11){engine.requestExport();return;}
+            if(i==cmd.length+1){engine.requestExport();return;}
             command(cmd[i]);
             if(i==7||i==8){getPreferences(0).edit().putBoolean("light",i==7).apply();theme();}
         }).show();
