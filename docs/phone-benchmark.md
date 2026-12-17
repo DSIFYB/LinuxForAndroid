@@ -13,7 +13,7 @@
 
 ## 2. Программирование
 
-Запустите `tests/guest-benchmark.py` из Debian, а не из Android Shell. Если Git ещё не установлен, скачайте файл на Android и импортируйте его через «Обмен» в `~/Exchange`:
+На новом образе Debian быстрый тест доступен через «Разработка» → «Проверить скорость инструментов». Для трёх сопоставимых измерений выполните `python3 /usr/local/bin/pocket-guest-benchmark --runs 3 --jobs 1` в терминале Debian. На прежнем образе скачайте `tests/guest-benchmark.py` на Android, импортируйте через «Обмен» в `~/Exchange` и запустите в Debian, а не в ARM64 Shell:
 
 ```bash
 python3 ~/Exchange/guest-benchmark.py --runs 3 --jobs 1
@@ -25,7 +25,7 @@ python3 ~/Exchange/guest-benchmark.py --runs 3 --jobs 1
 
 ## 3. VS Code — отдельно
 
-[Официальный ARM64 .deb](https://code.visualstudio.com/download) совместим на уровне платформы с Debian; [рекомендация Microsoft](https://code.visualstudio.com/docs/supporting/requirements) — от 1 ГБ RAM для редактора. В Linux Pocket 0.11 гость получает 768–1280 МиБ по состоянию Android, а не все 8 ГБ телефона. Работоспособность и скорость VS Code на S25 FE пока не подтверждены.
+[Официальный ARM64 .deb](https://code.visualstudio.com/download) совместим на уровне платформы с Debian; [рекомендация Microsoft](https://code.visualstudio.com/docs/supporting/requirements) — от 1 ГБ RAM для редактора. В Linux Pocket гостю выделяется только часть памяти телефона; запишите фактическое значение в отчёте запуска, а не номинальный объём памяти устройства. Работоспособность и скорость VS Code на S25 FE пока не подтверждены.
 
 На JWM и с закрытым браузером оцените место командой `sudo apt-get -s install ./code_…_arm64.deb` (подставьте фактическое имя). Если устраивает, установите вручную. Откройте небольшой тестовый проект обычным пользователем Debian:
 

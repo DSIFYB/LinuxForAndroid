@@ -39,7 +39,7 @@ jobs:
           SIDE_BY_SIDE=1 RUSTUP_TOOLCHAIN=1.88.0 ./build.sh
           "$BT/apksigner" verify --verbose --print-certs dist/LinuxPocket.apk
           "$BT/aapt" dump badging dist/LinuxPocket.apk > "$RUNNER_TEMP/package-report"
-          grep -F "package: name='dev.linuxpocket.desktop.v011' versionCode='11' versionName='0.11'" "$RUNNER_TEMP/package-report"
+          grep -F "package: name='dev.linuxpocket.desktop.v100' versionCode='100' versionName='1.0'" "$RUNNER_TEMP/package-report"
           grep -F "launchable-activity: name='dev.linuxpocket.Main'" "$RUNNER_TEMP/package-report"
       - name: Boot ARM64 XFCE and x86-64
         run: POCKET_NETWORK_TEST=1 python3 tests/machines.py
@@ -53,7 +53,7 @@ jobs:
           python3 ../tests/debian.py 192
       - uses: actions/upload-artifact@v4
         with:
-          name: LinuxPocket-0.11-debug
+          name: LinuxPocket-1.0-debug
           path: dist/LinuxPocket.apk
           compression-level: 0
           retention-days: 7

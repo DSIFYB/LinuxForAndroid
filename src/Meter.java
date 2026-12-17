@@ -32,7 +32,7 @@ final class Meter extends TextView {
     void copyReport(){
         BootTrace startup=vm==null?null:vm.boot;
         if(history.isEmpty()&&startup==null){app.toast("Дождитесь первого замера");return;}
-        String report="Linux Pocket Desktop 0.11 · CPU / RSS, МиБ · пик с начала замеров\n"+
+        String report="Linux Pocket Desktop 1.0 · CPU / RSS, МиБ · пик с начала замеров\n"+
             (startup==null?"":startup.report()+"\n\n")+String.join("\n\n",history);
         app.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(
             android.content.ClipData.newPlainText("Linux Pocket",report));

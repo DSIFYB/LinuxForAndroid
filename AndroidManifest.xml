@@ -1,8 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.linuxpocket.desktop" android:versionCode="11" android:versionName="0.11">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.linuxpocket.desktop" android:versionCode="100" android:versionName="1.0">
  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
- <application android:allowBackup="false" android:extractNativeLibs="true" android:label="Linux Pocket 0.11" android:theme="@android:style/Theme.Material.NoActionBar">
+ <application android:allowBackup="false" android:extractNativeLibs="true" android:label="Linux Pocket 1.0" android:theme="@android:style/Theme.Material.NoActionBar">
  <activity android:name="dev.linuxpocket.Main" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  </activity>

@@ -5,10 +5,11 @@ cd "$(dirname "$0")"
 pkg_args=()
 case ${SIDE_BY_SIDE:-0} in
   0) ;;
-  1) pkg_args=(--rename-manifest-package dev.linuxpocket.desktop.v011) ;;
+  1) pkg_args=(--rename-manifest-package dev.linuxpocket.desktop.v100) ;;
   *) echo "SIDE_BY_SIDE must be 0 or 1" >&2; exit 2 ;;
 esac
 python3 tests/exchange.py
+python3 tests/dev_workspace.py
 ./fetch.sh
 bash debian/build.sh
 sha256sum -c SHA256SUMS
@@ -33,6 +34,8 @@ rustc --test native/policy.rs -o "$out/check"
 rustc --crate-type cdylib -C panic=abort -C opt-level=s native/policy.rs -o "$out/libpolicy.so"
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/Native.java src/Pixels.java
 java -Xcheck:jni -Djava.library.path="$out" -cp "$out" dev.linuxpocket.Native
+java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/ResourcePlanTest.java src/ResourcePlan.java
+java -Xcheck:jni -Djava.library.path="$out" -cp "$out" dev.linuxpocket.ResourcePlanTest
 rustc --target aarch64-linux-android --crate-type cdylib -C linker=rust-lld -C panic=abort -C opt-level=s -C link-arg=-z -C link-arg=max-page-size=16384 native/policy.rs -o "$out/lib/arm64-v8a/libpolicy.so"
 java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -bootclasspath "$jar:$bt/core-lambda-stubs.jar" -d "$out/classes" src/*.java
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 29 --lib "$jar" --output "$out" "$out"/classes/dev/linuxpocket/*.class

@@ -118,7 +118,7 @@ public final class Main extends Activity {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(dp(20),dp(16),dp(20),dp(20));scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"ARM64   /   0.11   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        label(box,"ARM64   /   1.0   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
         if(lastBoot!=null)button(box,"Копировать запуск Debian",()->copyBoot(lastBoot));
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1);card.setPadding(dp(16),dp(8),dp(16),dp(14));
@@ -141,6 +141,13 @@ public final class Main extends Activity {
             });
         }
         card.addView(layout);
+        CheckBox workProfile=new CheckBox(this);
+        workProfile.setText("Профиль разработки · до 3 vCPU / 1536 МиБ");
+        workProfile.setTextColor(light?0xff102131:0xffeef6ff);
+        workProfile.setChecked(getPreferences(0).getBoolean("armWorkProfile",false));
+        workProfile.setOnCheckedChangeListener((v,on)->getPreferences(0).edit().putBoolean("armWorkProfile",on).apply());
+        card.addView(workProfile);
+        label(card,"Применяется при запуске. При нехватке памяти, нагреве или энергосбережении остаётся обычный профиль.",13);
         Button run=new Button(this);
         run.setText("Запустить рабочий стол");run.setAllCaps(false);
         run.setTextColor(0xff072822);run.setTextSize(16);
@@ -333,6 +340,7 @@ public final class Main extends Activity {
         root.addView(dock);
         LinearLayout row=strip(dock);
         button(row,"☰  Программы",this::apps);
+        button(row,"Разработка",this::developmentMenu);
         button(row,"Обмен",this::exchangeMenu);
         button(row,"Текст",()->{
             EditText field=new EditText(this);
@@ -372,6 +380,23 @@ public final class Main extends Activity {
         HorizontalScrollView bar=new HorizontalScrollView(this);
         LinearLayout row=new LinearLayout(this);bar.addView(row);parent.addView(bar);
         return row;
+    }
+    void developmentMenu(){
+        if(engine==null||engine.closing)return;
+        if(!engine.developerWorkspace){
+            new AlertDialog.Builder(this).setTitle("Разработка")
+                .setMessage("На этом диске Debian нет нового меню проектов. Старые файлы на месте; используйте терминал и файловый менеджер.")
+                .setPositiveButton("Терминал",(d,i)->command("terminal"))
+                .setNeutralButton("Файлы",(d,i)->command("files"))
+                .setNegativeButton("Закрыть",null).show();
+            return;
+        }
+        String[] labels={"Терминал в Projects","Открыть папку проектов","Лёгкий редактор",
+            "Новый проект Python","Новый проект C / CMake",
+            "Установить Git и Geany","Установить C/C++ и CMake","Проверить скорость инструментов"};
+        String[] actions={"dev-terminal","dev-files","dev-editor","dev-python","dev-c","dev-git","dev-build","dev-bench"};
+        new AlertDialog.Builder(this).setTitle("Разработка · Debian")
+            .setItems(labels,(d,i)->command(actions[i])).setNegativeButton("Закрыть",null).show();
     }
     void openExchangeHome(){
         if(engine==null||engine.closing)return;
