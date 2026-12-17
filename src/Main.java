@@ -345,9 +345,21 @@ public final class Main extends Activity {
         button(row,"Текст",()->{
             EditText field=new EditText(this);
             field.setHint("Введите текст");
-            new AlertDialog.Builder(this).setView(field)
-                .setPositiveButton("Ввести",(dlg,id)->d.text(field.getText().toString()))
-                .setNegativeButton("Отмена",null).show();
+            AlertDialog dialog=new AlertDialog.Builder(this).setView(field)
+                .setPositiveButton("Ввести",null).setNegativeButton("Отмена",null).show();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                String value=field.getText().toString();
+                if(!RfbKeyboard.fits(value)){
+                    field.setError("До "+RfbKeyboard.TEXT_LIMIT+" символов за раз. Большой файл перенесите через «Обмен».");
+                    return;
+                }
+                Desktop.TextResult result=desktop==d&&engine!=null&&!engine.closing
+                    ?d.text(value):Desktop.TextResult.DISCONNECTED;
+                if(result==Desktop.TextResult.ACCEPTED){dialog.dismiss();return;}
+                field.setError(result==Desktop.TextResult.BUSY
+                    ?"Предыдущий текст ещё отправляется. Попробуйте снова."
+                    :"Рабочий стол отключился. Скопируйте текст перед закрытием.");
+            });
         });
         button(row,"↵",()->d.tap(0xff0d));
         button(row,"Окна",()->command("next"));

@@ -7,6 +7,8 @@ import android.widget.Toast;
 
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.HashSet;
 
 final class Desktop extends View implements Rfb.Screen {
@@ -23,6 +25,8 @@ final class Desktop extends View implements Rfb.Screen {
     private final BootTrace boot;
     private final int attempt;
     private boolean paintedPixels,decodedMarked,canvasMarked;
+    private final AtomicBoolean typing=new AtomicBoolean();
+    enum TextResult { ACCEPTED, BUSY, DISCONNECTED }
     Desktop(Main a,Rfb r,ExecutorService executor,BootTrace trace,int connection){
         super(a);app=a;rfb=r;input=executor;boot=trace;attempt=connection;
     }
@@ -84,8 +88,23 @@ final class Desktop extends View implements Rfb.Screen {
         for(int mod:modifiers)send(()->rfb.key(mod,false));
         modifiers.clear();
     }
-    void text(String s){
-        s.codePoints().forEach(cp->tap(cp==10?0xff0d:cp==9?0xff09:cp<256?cp:0x1000000|cp));
+    TextResult text(String s){
+        if(s.isEmpty())return TextResult.ACCEPTED;
+        if(!typing.compareAndSet(false,true))return TextResult.BUSY;
+        int[] release=new int[modifiers.size()];
+        int next=0;
+        for(int code:modifiers)release[next++]=code;
+        try{
+            input.execute(()->{
+                try{rfb.text(s,release);}
+                catch(IOException e){rfb.close();}
+                finally{typing.set(false);}
+            });
+        }catch(RejectedExecutionException closed){
+            typing.set(false);return TextResult.DISCONNECTED;
+        }
+        modifiers.clear();
+        return TextResult.ACCEPTED;
     }
     void pointer(float a,float b,int mask){
         if(pad){

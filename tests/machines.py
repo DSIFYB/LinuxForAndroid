@@ -7,7 +7,7 @@ cache=Path(os.environ.get('ENGINE_CACHE','.engine')).resolve()
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp)
     subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',temp,
-                    'src/Exchange.java','tests/ExchangeTest.java','src/Rfb.java','tests/Frame.java','src/Usage.java','tests/UsageTest.java'],check=True)
+                    'src/Exchange.java','tests/ExchangeTest.java','src/Rfb.java','src/RfbKeyboard.java','tests/Frame.java','src/Usage.java','tests/UsageTest.java'],check=True)
     pc=['qemu-system-x86_64','-L',str(assets),'-machine','pc','-cpu','max','-m','384',
         '-nodefaults','-kernel',str(assets/'pc.bin'),'-initrd',str(assets/'pc.img'),
         '-append','console=ttyS0 loglevel=3','-display','none','-monitor','none',

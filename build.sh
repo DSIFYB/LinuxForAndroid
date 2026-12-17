@@ -27,6 +27,8 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/UsageTest.java src
 java -cp "$out" dev.linuxpocket.UsageTest
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/BootTraceTest.java src/BootTrace.java
 java -cp "$out" dev.linuxpocket.BootTraceTest
+java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/RfbKeyboardTest.java src/RfbKeyboard.java src/Rfb.java
+java -cp "$out" dev.linuxpocket.RfbKeyboardTest
 rustc --edition 2021 --test native/metrics.rs -o "$out/check-metrics"
 "$out/check-metrics"
 rustc --test native/policy.rs -o "$out/check"
