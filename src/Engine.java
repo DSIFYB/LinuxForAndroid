@@ -13,7 +13,6 @@ import java.util.concurrent.*;
 
 
 final class Engine {
-    static native int resources(int free,int heat,boolean saving,boolean arm);
     enum Mode { ARM, PC, TOOLS }
     final Mode mode;
     final File work,lib,aliases;
@@ -24,7 +23,7 @@ final class Engine {
     final ExecutorService input=Executors.newSingleThreadExecutor();
     final String password;
     volatile Process process;
-    volatile boolean ready;
+    volatile boolean ready,developerWorkspace;
     volatile String stats="";
     volatile long statsAt;
     final Usage usage=new Usage();
@@ -109,6 +108,28 @@ final class Engine {
         relay=new DnsRelay();
         return relay.start();
     }
+    int chooseResources(boolean arm,boolean atSpawn)throws IOException{
+        ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
+        app.getSystemService(ActivityManager.class).getMemoryInfo(info);
+        PowerManager power=app.getSystemService(PowerManager.class);
+        int thermal=power.getCurrentThermalStatus();
+        boolean saving=power.isPowerSaveMode();
+        boolean requested=arm&&app.getPreferences(0).getBoolean("armWorkProfile",false);
+        int free=info.lowMemory?0:(int)Math.min(Integer.MAX_VALUE,info.availMem>>20);
+        int threshold=(int)Math.min(Integer.MAX_VALUE,info.threshold>>20);
+        int decision=ResourcePlan.decide(free,threshold,thermal,saving,arm,requested,
+                Runtime.getRuntime().availableProcessors());
+        int profile=ResourcePlan.profile(decision);
+        if(boot!=null&&(atSpawn||profile==0))boot.profile(profile,thermal,saving);
+        if(profile==0)throw new IOException(thermal>=3?"Слишком высокий нагрев для запуска":
+                info.lowMemory?"Android сообщил о нехватке памяти":"Мало свободной памяти для запуска");
+        if(atSpawn&&arm){
+            String why=ResourcePlan.fallback(decision);
+            String label=requested?(why.isEmpty()?"разработка":"авто: "+why):"авто";
+            log("Debian · "+label+" · "+(profile&255)+" vCPU · "+(profile>>8)+" МиБ");
+        }
+        return profile;
+    }
     int launch()throws Exception{
         if(boot!=null){
             boot.storage(new File(work,"debian.raw").isFile());
@@ -126,18 +147,12 @@ final class Engine {
         if(mode==Mode.TOOLS){
             Collections.addAll(args,new File(aliases,"busybox").getPath(),"sh","-s");
         }else{
-            ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();
-            app.getSystemService(ActivityManager.class).getMemoryInfo(info);
-            PowerManager power=app.getSystemService(PowerManager.class);
-            int thermal=power.getCurrentThermalStatus();
-            boolean saving=power.isPowerSaveMode();
-            int profile=resources(info.lowMemory?0:(int)(info.availMem>>20),thermal,saving,arm);
-            if(boot!=null)boot.profile(profile,thermal,saving);
-            if(profile==0)throw new IOException("Мало свободной памяти или перегрев");
-            if(arm)log("Debian  ·  "+(profile&255)+" CPU  ·  "+(profile>>8)+" МиБ");
+            // Reject an unsafe launch before unpacking a large first-run disk.
+            // Sample again at the actual QEMU launch (unpacking may take minutes).
+            chooseResources(arm,false);
             Collections.addAll(args,new File(lib,arm?"libarmvm.so":"libpcvm.so").getPath(),
                 "-L",work.getPath(),"-machine",arm?"virt":"pc","-cpu",arm?"cortex-a72":"max",
-                "-accel","tcg","-smp",""+(profile&255),"-m",""+(profile>>8),
+                "-accel","tcg",
                 "-display","none","-monitor","none","-serial","stdio","-no-reboot","-pidfile","vm.pid");
             if(arm){
                 extract("kernel.bin","kernel",false);extract("init.img","initrd",false);
@@ -155,6 +170,10 @@ final class Engine {
             }
         }
         if(closing)return 0;
+        if(mode!=Mode.TOOLS){
+            int profile=chooseResources(arm,true);
+            Collections.addAll(args,"-smp",""+(profile&255),"-m",""+(profile>>8));
+        }
         ProcessBuilder pb=new ProcessBuilder(args).directory(work).redirectErrorStream(true);
         Map<String,String> env=pb.environment();
         env.put("LD_LIBRARY_PATH",aliases+":"+lib);
@@ -174,6 +193,7 @@ final class Engine {
                     if(value!=null){stats=value;statsAt=android.os.SystemClock.elapsedRealtime();}
                     continue;
                 }
+                if(arm&&s.equals("POCKET_DEV_AVAILABLE"))developerWorkspace=true;
                 if(arm&&s.equals("POCKET_DISPLAY")){
                     startup(BootTrace.Stage.VNC);
                     ready=true;log("Подготовка рабочего стола…");

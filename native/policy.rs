@@ -56,15 +56,47 @@ fn guest_limits() {
     assert_eq!(select(192,256,1),0);
 }
 
-#[no_mangle]
-pub extern "system" fn Java_dev_linuxpocket_Engine_resources(
-    _env: usize, _class: usize, free: i32, heat: i32, saving: u8, arm: u8,
-) -> i32 {
-    if heat >= 3 || free < if arm != 0 { 1250 } else { 700 } { return 0; }
-    let conserve = saving != 0 || heat >= 2;
-    let ram = if arm == 0 { 384 } else if conserve || free < 1600 { 768 }
+// Use a single prelaunch snapshot, not guest RSS + Android RSS (they overlap).
+fn base_resources(free: i32, heat: i32, saving: bool, arm: bool) -> i32 {
+    if heat >= 3 || free < if arm { 1250 } else { 700 } { return 0; }
+    let conserve = saving || heat >= 2;
+    let ram = if !arm { 384 } else if conserve || free < 1600 { 768 }
               else if free < 2400 { 1024 } else { 1280 };
     (ram << 8) | if conserve || free < 1500 { 1 } else { 2 }
+}
+
+// The lower 24 bits hold the usable profile. The upper byte reports a reason
+// when an optional work profile was reduced. Keep UI reason text in ResourcePlan.
+fn work_decision(free: i32, threshold: i32, heat: i32, saving: bool, arm: bool,
+                 want_work: bool, host_cpus: i32) -> i32 {
+    let base = base_resources(free, heat, saving, arm);
+    if base == 0 || !want_work || !arm { return base; }
+    if heat != 0 { return (1 << 24) | base; }
+    if saving { return (2 << 24) | base; }
+    if host_cpus < 6 { return (3 << 24) | base; }
+    if free < 2048 || threshold < 0 { return (4 << 24) | base; }
+    // Conservative budgets, not a reservation or a guarantee against Android's LMK.
+    // Keep at least 768 MiB for Android, or 256 MiB above its low-memory threshold,
+    // plus a separate 256 MiB allowance for QEMU/renderer overhead.
+    let reserve = threshold.saturating_add(256).max(768).saturating_add(256);
+    let allowed = free.saturating_sub(reserve);
+    if allowed < base >> 8 { return (4 << 24) | base; }
+    let ram = if free >= 3072 && allowed >= 1536 { 1536 } else { base >> 8 };
+    (ram << 8) | 3
+}
+
+#[cfg(test)]
+fn choose_resources(free: i32, threshold: i32, heat: i32, saving: bool, arm: bool,
+                    want_work: bool, host_cpus: i32) -> i32 {
+    work_decision(free,threshold,heat,saving,arm,want_work,host_cpus) & 0x00ff_ffff
+}
+
+#[no_mangle]
+pub extern "system" fn Java_dev_linuxpocket_ResourcePlan_decide(
+    _env: usize, _class: usize, free: i32, threshold: i32, heat: i32,
+    saving: u8, arm: u8, work: u8, host_cpus: i32,
+) -> i32 {
+    work_decision(free,threshold,heat,saving!=0,arm!=0,work!=0,host_cpus)
 }
 
 fn expand(src: &[u8], dst: &mut [u32]) {
@@ -107,16 +139,50 @@ fn pixel_and_power() {
     let mut dst=[0;4];
     expand(&[0,248,224,7,31,0,255,255],&mut dst);
     assert_eq!(dst,[0xffff0000,0xff00ff00,0xff0000ff,0xffffffff]);
-    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,0,0,1),1280*256+2);
-    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,2,0,1),768*256+1);
-    assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,500,0,0,1),0);
+    assert_eq!(base_resources(3000,0,false,true),1280*256+2);
+    assert_eq!(base_resources(3000,2,false,true),768*256+1);
+    assert_eq!(base_resources(500,0,false,true),0);
 }
 
 #[test]
 fn desktop_profile() {
-    let pick = |free,heat,saving| Java_dev_linuxpocket_Engine_resources(0,0,free,heat,saving,1);
+    let pick = |free,heat,saving| base_resources(free,heat,saving!=0,true);
     assert_eq!(pick(1800,1,0), (1024<<8)|2);
     assert_eq!(pick(1800,2,0), (768<<8)|1);
     assert_eq!(pick(2800,0,1), (768<<8)|1);
     assert_eq!(pick(1800,3,0),0);
+}
+
+#[test]
+fn work_profile_reserve_and_boundaries() {
+    let choose = |free,threshold,heat,saving,host| choose_resources(free,threshold,heat,saving,true,true,host);
+    assert_eq!(choose(2047,256,0,false,8),(1024<<8)|2);
+    assert_eq!(choose(2048,256,0,false,6),(1024<<8)|3);
+    assert_eq!(choose(3071,512,0,false,8),(1280<<8)|3);
+    assert_eq!(choose(3072,512,0,false,8),(1536<<8)|3);
+    assert_eq!(choose(3072,1025,0,false,8),(1280<<8)|3);
+    assert_eq!(choose(3072,1281,0,false,8),(1280<<8)|2);
+    assert_eq!(choose(3072,i32::MAX,0,false,8),(1280<<8)|2);
+    assert_eq!(choose(3072,-1,0,false,8),(1280<<8)|2);
+    assert_eq!(choose(4096,256,0,false,5),(1280<<8)|2);
+    assert_eq!(choose(4096,256,1,false,8),(1280<<8)|2);
+    assert_eq!(choose(4096,256,2,false,8),(768<<8)|1);
+    assert_eq!(choose(4096,256,3,false,8),0);
+    assert_eq!(choose(4096,256,0,true,8),(768<<8)|1);
+    assert_eq!(choose(0,256,0,false,8),0);
+}
+
+#[test]
+fn old_profile_and_non_arm_unchanged() {
+    for free in [0,699,700,1059,1249,1250,1499,1500,1599,1600,2399,2400,3072,4096] {
+        for heat in [0,1,2,3,4] {
+            for saving in [false,true] {
+                for arm in [true,false] {
+                    let original = base_resources(free,heat,saving,arm);
+                    assert_eq!(choose_resources(free,384,heat,saving,arm,false,8),original);
+                    if !arm { assert_eq!(choose_resources(free,384,heat,saving,arm,true,8),original); }
+                }
+            }
+        }
+    }
 }

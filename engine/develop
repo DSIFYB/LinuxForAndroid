@@ -1,0 +1,135 @@
+#!/bin/bash
+set -eu
+
+finish(){
+    local code=$1
+    if [[ -t 0 ]]; then
+        read -rp 'Enter — закрыть' _ || true
+    fi
+    exit "$code"
+}
+projects(){
+    base="$HOME/Projects"
+    if [[ -L $base ]] || ! mkdir -p -- "$base"; then
+        echo 'Не удалось открыть ~/Projects. Нужна обычная папка.'
+        finish 1
+    fi
+}
+workspace_shell(){
+    cd -- "$1"
+    if [[ -t 0 ]]; then exec /bin/bash -i; fi
+}
+install_tools(){
+    echo "Пакеты из официального Debian: $*"
+    df -h /
+    echo 'Для обновления списка пакетов нужен интернет. Сначала покажем, что будет установлено.'
+    read -rp 'Проверить список пакетов? [y/N] ' choice || finish 0
+    if [[ $choice != [Yy] ]]; then finish 0; fi
+    if ! sudo apt-get -o APT::Update::Error-Mode=any update ||
+       ! LC_ALL=C apt-get -s install --no-install-recommends "$@"; then
+        echo 'Не удалось подготовить установку. Проверьте сеть и свободное место.'
+        finish 1
+    fi
+    read -rp 'Установить показанные пакеты? [y/N] ' choice || finish 0
+    if [[ $choice != [Yy] ]]; then finish 0; fi
+    if sudo apt-get install --no-install-recommends "$@"; then
+        echo 'Готово. Вернитесь в «Разработка».'
+        finish 0
+    fi
+    echo 'Не удалось установить инструменты.'
+    finish 1
+}
+
+case "${1:-}" in
+dev-terminal)
+    projects
+    echo 'Терминал Debian · ~/Projects'
+    workspace_shell "$base";;
+dev-files)
+    projects
+    exec thunar "$base";;
+dev-editor)
+    if command -v geany >/dev/null; then exec geany; fi
+    exec mousepad;;
+dev-python)
+    projects
+    folder=$(mktemp -d "$base/python-XXXXXX")
+    cat >"$folder/main.py" <<'PY'
+def greet(name):
+    return f"Привет, {name}!"
+
+
+if __name__ == "__main__":
+    print(greet("Debian"))
+PY
+    cat >"$folder/test_main.py" <<'PY'
+import unittest
+from main import greet
+
+
+class GreetTest(unittest.TestCase):
+    def test_greet(self):
+        self.assertEqual(greet("Pocket"), "Привет, Pocket!")
+PY
+    cat >"$folder/README.md" <<'TEXT'
+# Проект Python
+
+Запуск: python3 main.py
+Проверка: python3 -m unittest -v
+Редактирование: nano main.py
+
+Python уже в Debian. Для контроля версий установите Git через «Разработка».
+TEXT
+    echo "Создан проект: $folder"
+    echo 'Запуск: python3 main.py    Тест: python3 -m unittest -v    Редактор: nano main.py'
+    workspace_shell "$folder";;
+dev-c)
+    projects
+    folder=$(mktemp -d "$base/cmake-XXXXXX")
+    cat >"$folder/main.c" <<'C'
+#include <stdio.h>
+#include <string.h>
+
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--self-test") == 0) {
+        puts("Pocket C smoke test");
+        return 0;
+    }
+    puts("Hello, Debian!");
+    return 0;
+}
+C
+    cat >"$folder/CMakeLists.txt" <<'CMAKE'
+cmake_minimum_required(VERSION 3.16)
+project(PocketProject LANGUAGES C)
+add_executable(pocket main.c)
+enable_testing()
+add_test(NAME smoke COMMAND pocket --self-test)
+set_tests_properties(smoke PROPERTIES PASS_REGULAR_EXPRESSION "Pocket C smoke test")
+CMAKE
+    cat >"$folder/README.md" <<'TEXT'
+# Проект C / CMake
+
+Если инструментов ещё нет, в меню «Разработка» выберите «Установить C/C++ и CMake».
+Отредактируйте main.c командой nano main.c.
+
+Настройка: cmake -S . -B build
+Сборка: cmake --build build --parallel 1
+Тест: ctest --test-dir build --output-on-failure
+Запуск: ./build/pocket
+TEXT
+    echo "Создан проект: $folder"
+    if ! command -v cmake >/dev/null || ! command -v cc >/dev/null; then
+        echo 'Для сборки установите C/C++ и CMake через меню «Разработка».'
+    fi
+    echo 'Настройка: cmake -S . -B build    Сборка: cmake --build build --parallel 1'
+    echo 'Тест: ctest --test-dir build --output-on-failure'
+    workspace_shell "$folder";;
+dev-git) install_tools git geany;;
+dev-build) install_tools build-essential cmake;;
+dev-bench)
+    echo 'Офлайн-проверка Python, Git и CMake · без личных файлов и интернета'
+    python3 -B /usr/local/bin/pocket-guest-benchmark --runs 1 --jobs 1 && finish 0
+    finish 1;;
+*) echo 'Неизвестный режим разработки.'; exit 2;;
+esac

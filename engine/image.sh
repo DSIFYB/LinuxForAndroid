@@ -15,7 +15,8 @@ done
 python3 debian/image.py "$tmp" "$out/init.img"
 cp "$root"/boot/vmlinuz-* "$out/kernel.bin"
 install -m755 engine/pocket "$root/sbin/pocket"
-for f in exchange action session desktop packages web online runapp dns; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
+for f in exchange action session desktop packages web online runapp dns develop; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
+install -m755 tests/guest-benchmark.py "$root/usr/local/bin/pocket-guest-benchmark"
 rustc --edition 2021 -C linker=rust-lld -C opt-level=3 -C strip=symbols -C panic=abort --target aarch64-unknown-linux-musl native/metrics.rs -o "$tmp/metrics"
 install -m755 "$tmp/metrics" "$root/usr/local/bin/metrics"
 glib-compile-schemas "$root/usr/share/glib-2.0/schemas"
