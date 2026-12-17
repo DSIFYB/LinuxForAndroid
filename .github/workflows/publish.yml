@@ -1,0 +1,36 @@
+name: Publish tested 0.6 APK
+on:
+  push:
+    branches: [publish-v0.6]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LinuxPocket-0.6-debug
+          run-id: 49984208889
+          github-token: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify LinuxPocket.apk
+          mv LinuxPocket.apk LinuxPocket-0.6.apk
+          cat > notes.md <<'END'
+          [Скачать LinuxPocket-0.6.apk (406 МиБ)](https://github.com/DSIFYB/LinuxForAndroid/releases/download/v0.6/LinuxPocket-0.6.apk)
+          
+          Тестовая сборка для Android 10+ ARM64. Debian 12 с XFCE работает офлайн. Root и установка Termux не требуются. Рекомендуется 4 ГиБ свободного места. После установки нажмите «Запустить рабочий стол».
+          
+          
+          Сборка GitHub Actions подписана отдельным отладочным ключом. Установка поверх ранее полученной версии может быть невозможна. Перед удалением приложения сохраните данные вне приложения. На Galaxy S25 FE запуск пока не проверен.
+
+          [Инструкция](https://github.com/DSIFYB/LinuxForAndroid/blob/v0.6/README.md)
+          END
+          echo >> notes.md
+          echo "SHA-256 $(sha256sum LinuxPocket-0.6.apk | cut -d' ' -f1)" >> notes.md
+          gh release create v0.6 LinuxPocket-0.6.apk -R DSIFYB/LinuxForAndroid --target 4244bd2018d252a1480b0f51403d7a0f2c4ee65f --title 'Linux Pocket 0.6 — Debian 12 XFCE для Android ARM64' --notes-file notes.md
+
