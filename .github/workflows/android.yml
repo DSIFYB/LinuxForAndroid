@@ -23,7 +23,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends e2fsprogs libglib2.0-bin shared-mime-info qemu-system-arm qemu-system-x86 qemu-utils
       - name: Compile Android and check native Rust
         run: |
-          rustup toolchain install 1.88.0 --profile minimal --target aarch64-linux-android
+          rustup toolchain install 1.88.0 --profile minimal --target aarch64-linux-android,aarch64-unknown-linux-musl
           (
             cd "$RUNNER_TEMP"
             for archive in platform-35_r02.zip build-tools_r35_linux.zip; do
