@@ -9,7 +9,7 @@ import java.net.*;
 import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.zip.GZIPInputStream;
+
 
 final class Engine {
     static native int resources(int free,int heat,boolean saving,boolean arm);
@@ -60,33 +60,44 @@ final class Engine {
     void extract(String asset,String name,boolean disk)throws Exception{
         File out=new File(work,name);
         if(disk&&out.isFile()){
-            if(out.length()!=2147483648L)throw new IOException("Повреждён диск Debian");
+            if(out.length()!=SparseDisk.SIZE)throw new IOException("Повреждён диск Debian");
             return;
         }
         File tmp=new File(work,name+".tmp");
-        if(disk&&work.getUsableSpace()<1200L*1024*1024)
-            throw new IOException("Для диска нужно минимум 1,2 ГБ");
+        if(disk&&work.getUsableSpace()<1650L*1024*1024)
+            throw new IOException("Для диска нужно минимум 1,7 ГБ");
+        if(!disk&&out.isFile()&&out.length()>0)return;
         try(InputStream raw=app.getAssets().open(asset);
-            InputStream in=disk?new GZIPInputStream(raw,65536):raw;
             RandomAccessFile file=new RandomAccessFile(tmp,"rw")){
-            file.setLength(0);
-            byte[] buf=new byte[65536];
-            long total=0,last=0;
-            int n;
-            while((n=in.read(buf))!=-1){
-                if(closing)throw new InterruptedIOException();
-                int i=0;
-                if(disk)while(i<n&&buf[i]==0)i++;
-                if(i==n)file.seek(total+n);else file.write(buf,0,n);
-                total+=n;
-                if(disk&&total-last>=67108864L){
-                    log("Подготовка диска • "+(total*100/2147483648L)+" %");last=total;
+            if(disk){
+                SparseDisk.restore(raw,file,mib->{
+                    if(closing)throw new CancellationException();
+                    log("Подготовка Debian  ·  "+mib+" МиБ");
+                });
+            }else{
+                file.setLength(0);
+                byte[] buf=new byte[65536];
+                for(int n;(n=raw.read(buf))!=-1;){
+                    if(closing)throw new InterruptedIOException();
+                    file.write(buf,0,n);
                 }
             }
-            if(disk&&total!=2147483648L)throw new IOException("Неполный образ");
-            file.setLength(total);file.getFD().sync();
+            file.getFD().sync();
         }catch(Exception e){tmp.delete();throw e;}
         if(!tmp.renameTo(out))throw new IOException("Не удалось сохранить "+name);
+    }
+    String networkArgs(){
+        try{
+            android.net.ConnectivityManager cm=app.getSystemService(android.net.ConnectivityManager.class);
+            android.net.LinkProperties links=cm.getLinkProperties(cm.getActiveNetwork());
+            if(links!=null&&!links.isPrivateDnsActive()){
+                for(InetAddress addr:links.getDnsServers()){
+                    if(addr instanceof Inet4Address&&!addr.isLoopbackAddress())
+                        return " pocket.dns="+addr.getHostAddress();
+                }
+            }
+        }catch(SecurityException ignored){}
+        return "";
     }
     void launch()throws Exception{
         if(!aliases.mkdirs()&&!aliases.isDirectory())throw new IOException("Недоступен каталог среды");
@@ -107,6 +118,7 @@ final class Engine {
             int profile=resources(info.lowMemory?0:(int)(info.availMem>>20),
                 power.getCurrentThermalStatus(),power.isPowerSaveMode(),arm);
             if(profile==0)throw new IOException("Мало свободной памяти или перегрев");
+            if(arm)log("Debian  ·  "+(profile&255)+" CPU  ·  "+(profile>>8)+" МиБ");
             Collections.addAll(args,new File(lib,arm?"libarmvm.so":"libpcvm.so").getPath(),
                 "-L",work.getPath(),"-machine",arm?"virt":"pc","-cpu",arm?"cortex-a72":"max",
                 "-accel","tcg","-smp",""+(profile&255),"-m",""+(profile>>8),
@@ -116,7 +128,7 @@ final class Engine {
                 extract("armdisk.img","debian.raw",true);
                 try(ServerSocket s=new ServerSocket(0,1,InetAddress.getByName("127.0.0.1"))){port=s.getLocalPort();}
                 Collections.addAll(args,"-kernel","kernel","-initrd","initrd",
-                    "-append","console=ttyAMA0 loglevel=4 pocket.pass="+password+" pocket.size=1024x640",
+                    "-append","console=ttyAMA0 loglevel=4 pocket.pass="+password+" pocket.size=1024x640"+networkArgs()+(app.classic?" pocket.desktop=xfce":""),
                     "-drive","if=none,id=root,file=debian.raw,format=raw","-device","virtio-blk-device,drive=root",
                     "-netdev","user,id=lan,hostfwd=tcp:127.0.0.1:"+port+"-:5901",
                     "-device","virtio-net-device,netdev=lan","-device","virtio-rng-device");
@@ -145,7 +157,7 @@ final class Engine {
                     continue;
                 }
                 if(arm&&s.equals("POCKET_DISPLAY"))ready=true;
-                if(arm&&s.equals("POCKET_DISPLAY"))log("Подготовка рабочего стола XFCE…");
+                if(arm&&s.equals("POCKET_DISPLAY"))log("Подготовка рабочего стола…");
                 log(s.replace(password,"********"));
                 if(arm&&s.equals("POCKET_LAUNCHED")&&!closing){
                     new Thread(this::connect,"pocket-display").start();

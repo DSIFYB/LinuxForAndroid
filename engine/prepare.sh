@@ -25,4 +25,4 @@ chmod 644 "$root/opt/hello.deb"
 python3 engine/status.py "$root" "$cache/arm64-pkgs"
 bash engine/image.sh "$root" "$cache/images"
 cp "$cache/images"/{kernel.bin,init.img} assets/
-gzip -1nc "$cache/images/debian.raw" > assets/armdisk.img
+python3 engine/sparse.py "$cache/images/debian.raw" assets/armdisk.img

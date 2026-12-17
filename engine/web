@@ -1,0 +1,3 @@
+#!/bin/bash
+export MOZ_ENABLE_WAYLAND=0
+exec firefox-esr --new-window file:///opt/start.html

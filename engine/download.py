@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 def get(fields):
     digest,rel=fields
     base='https://packages.termux.dev/apt/termux-main/' if 'android.lock' in sys.argv[1] else 'https://deb.debian.org/debian/'
+    if rel.startswith('pool/updates/'):base='https://deb.debian.org/debian-security/'
     path=cache/Path(rel).name
     if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
         subprocess.run(['curl','-fsSL','--retry','2',base+rel,'-o',str(path)],check=True)

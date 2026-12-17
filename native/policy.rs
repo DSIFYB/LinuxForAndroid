@@ -61,9 +61,10 @@ pub extern "system" fn Java_dev_linuxpocket_Engine_resources(
     _env: usize, _class: usize, free: i32, heat: i32, saving: u8, arm: u8,
 ) -> i32 {
     if heat >= 3 || free < if arm != 0 { 1250 } else { 700 } { return 0; }
-    let low = saving != 0 || heat >= 2 || free < 2000;
-    let ram = if arm == 0 { 384 } else if low { 768 } else { 1024 };
-    (ram << 8) | if low { 1 } else { 2 }
+    let conserve = saving != 0 || heat >= 2;
+    let ram = if arm == 0 { 384 } else if conserve || free < 1600 { 768 }
+              else if free < 2400 { 1024 } else { 1280 };
+    (ram << 8) | if conserve || free < 1500 { 1 } else { 2 }
 }
 
 fn expand(src: &[u8], dst: &mut [u32]) {
@@ -109,4 +110,13 @@ fn pixel_and_power() {
     assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,0,0,1),1024*256+2);
     assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,3000,2,0,1),768*256+1);
     assert_eq!(Java_dev_linuxpocket_Engine_resources(0,0,500,0,0,1),0);
+}
+
+#[test]
+fn desktop_profile() {
+    let pick = |free,heat,saving| Java_dev_linuxpocket_Engine_resources(0,0,free,heat,saving,1);
+    assert_eq!(pick(1800,1,0), (1024<<8)|2);
+    assert_eq!(pick(1800,2,0), (768<<8)|1);
+    assert_eq!(pick(2800,0,1), (768<<8)|1);
+    assert_eq!(pick(1800,3,0),0);
 }

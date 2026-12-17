@@ -4,7 +4,7 @@ hostname pocket
 export NO_AT_BRIDGE=1 LANGUAGE=ru SHELL=/bin/bash
 chown 0:0 /usr/bin/sudo /etc/sudo* /etc/sudoers.d/* /etc/shadow
 chmod 4755 /usr/bin/sudo
-ldconfig
+[ -s /etc/ld.so.cache ] || ldconfig
 mkdir -p /home/pocket/Exchange
 mount -t tmpfs tmpfs /run
 mount -t tmpfs tmpfs /tmp
@@ -25,10 +25,17 @@ export DISPLAY=:1 XDG_RUNTIME_DIR=/run/user/1100
 export XDG_CURRENT_DESKTOP=XFCE
 for word in $(cat /proc/cmdline); do
     case "$word" in
+        pocket.desktop=xfce) export POCKET_DESKTOP=xfce;;
+        pocket.dns=*) dns=${word#*=};;
         pocket.pass=*) password=${word#*=};;
         pocket.size=*) size=${word#*=};;
     esac
 done
+if [[ $dns =~ ^[0-9.]+$ ]]; then
+    printf 'nameserver %s\nnameserver 10.0.2.3\noptions timeout:2 attempts:2\n' "$dns" >/etc/resolv.conf
+else
+    echo 'nameserver 10.0.2.3' >/etc/resolv.conf
+fi
 [[ ${#password} == 8 ]] || exit 1
 umask 077
 printf '%s\n' "$password" | tigervncpasswd -f > "$XDG_RUNTIME_DIR/pass"
@@ -63,7 +70,7 @@ while true; do
             fi;;
         stop) sync; poweroff -f;;
         sync) sync; echo POCKET_SYNC;;
-        terminal|files|editor|browser|writer|sheet|windows|left|right|full|next|close|desktop|light|dark)
+        terminal|firefox|packages|online|runapp|files|editor|browser|writer|sheet|windows|left|right|full|next|close|desktop|light|dark)
             busybox su -p pocket -c "/usr/local/bin/action $action" & ;;
     esac
 done

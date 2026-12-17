@@ -1,0 +1,16 @@
+#!/bin/bash
+echo 'Debian • ARM64'
+echo 'Введите название пакета, например htop, geany или git.'
+echo 'Для обновления Firefox введите firefox-esr.'
+read -rp 'Пакет: ' pkg
+if [[ $pkg =~ ^[a-z0-9][a-z0-9.+-]{1,100}$ ]]; then
+    df -h /
+    if sudo apt-get -o APT::Update::Error-Mode=any update && sudo apt-get install --no-install-recommends "$pkg"; then
+        echo 'Готово. Запускайте программу из терминала или кнопкой «Запустить».'
+    else
+        echo 'Не удалось установить пакет. Проверьте сеть и свободное место.'
+    fi
+else
+    echo 'Укажите имя одного пакета Debian.'
+fi
+read -rp 'Enter — закрыть'

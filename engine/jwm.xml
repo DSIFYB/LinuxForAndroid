@@ -1,0 +1,31 @@
+<JWM>
+  <RootMenu onroot="1">
+    <Program label="Firefox ESR">action firefox</Program>
+    <Program label="Файлы">thunar</Program>
+    <Program label="Терминал">action terminal</Program>
+    <Program label="Установить программу">action packages</Program>
+    <Separator/>
+    <Program label="Редактор">mousepad</Program>
+    <Program label="Документы">abiword</Program>
+    <Program label="Таблицы">gnumeric</Program>
+  </RootMenu>
+  <Tray x="0" y="-1" height="44">
+    <TrayButton label="  Программы  ">root:1</TrayButton>
+    <TaskList maxwidth="260"/>
+    <Clock format=" %H:%M "/>
+  </Tray>
+  <WindowStyle>
+    <Font>DejaVu Sans-12</Font><Width>3</Width><Height>34</Height>
+    <Foreground>#d4deea</Foreground><Background>#243246</Background>
+    <Active><Foreground>#95f5d6</Foreground><Background>#164748</Background></Active>
+  </WindowStyle>
+  <TrayStyle><Font>DejaVu Sans-12</Font><Foreground>#95f5d6</Foreground><Background>#112432</Background></TrayStyle>
+  <MenuStyle><Font>DejaVu Sans-14</Font><Foreground>#f1f6fc</Foreground><Background>#182c40</Background>
+    <Active><Foreground>#ffffff</Foreground><Background>#11695d</Background></Active>
+  </MenuStyle>
+  <Desktops width="1" height="1"><Background type="solid">#102131</Background></Desktops>
+  <FocusModel>click</FocusModel>
+  <Key mask="A" key="Tab">nextstacked</Key>
+  <Key mask="A" key="F4">close</Key>
+  <Key mask="A" key="F11">fullscreen</Key>
+</JWM>

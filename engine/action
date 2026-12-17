@@ -2,6 +2,8 @@
 export DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/bus-address")
 case "$1" in
 terminal) xterm -fa "DejaVu Sans Mono" -fs 14;;
+firefox) exec /usr/local/bin/web;;
+packages|online|runapp) exec xterm -fa "DejaVu Sans Mono" -fs 14 -geometry 70x22 -bg '#102131' -fg '#edf8ff' -e "/usr/local/bin/$1";;
 editor) mousepad;;
 browser) exec netsurf-gtk file:///opt/start.html;;
 writer) exec abiword;;

@@ -18,6 +18,7 @@ public final class Main extends Activity {
     LinearLayout root;
     WebView web;
     boolean hidden=true;
+    boolean classic;
     static native int selectRam(int limit,int requested,boolean debian);
     int memory;
     boolean debian;
@@ -101,6 +102,9 @@ public final class Main extends Activity {
     void js(String s){if(web!=null)web.evaluateJavascript("if(typeof suspend==='function'){"+s+"}",null);}
     void button(LinearLayout row,String name,Runnable action){
         Button b=new Button(this);b.setText(name);b.setAllCaps(false);
+        b.setTextSize(14);
+        b.setTextColor(light?0xff104039:0xffe6f4f4);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(light?0xffd5eae6:0xff203647));
         b.setMinWidth(0);b.setMinimumWidth(0);b.setOnClickListener(v->action.run());row.addView(b);
     }
     void label(LinearLayout box,String s,int size){
@@ -111,11 +115,35 @@ public final class Main extends Activity {
         close();theme();output=null;console=null;desktop=null;dock=null;
         ScrollView scroll=new ScrollView(this);
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
-        box.setPadding(48,48,48,48);scroll.addView(box);root.addView(scroll);
+        box.setPadding(dp(20),dp(16),dp(20),dp(20));scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"ARM64   /   0.9   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
-        label(box,"Debian 12  ·  XFCE",24);
-        label(box,"Графическая машина ARM64 с диском 2 ГиБ. Данные останутся после выключения.",16);
+        label(box,"ARM64   /   0.10   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(1);card.setPadding(dp(16),dp(8),dp(16),dp(14));
+        android.graphics.drawable.GradientDrawable surface=new android.graphics.drawable.GradientDrawable();
+        surface.setCornerRadius(dp(18));surface.setColor(light?0xffdeeeec:0xff142e3b);
+        card.setBackground(surface);box.addView(card);
+        label(card,"Debian 12",25);
+        label(card,"Firefox ESR  •  Установка программ  •  Диск 4 ГиБ",14);
+        RadioGroup layout=new RadioGroup(this);
+        classic=getPreferences(0).getBoolean("classic",false);
+        for(boolean xfce:new boolean[]{false,true}){
+            RadioButton option=new RadioButton(this);
+            option.setId(View.generateViewId());
+            option.setText(xfce?"XFCE   ·   классический":"JWM   ·   быстрый запуск");
+            option.setTextColor(light?0xff102131:0xffeef6ff);
+            option.setMinHeight(dp(44));layout.addView(option);
+            option.setChecked(xfce==classic);
+            option.setOnCheckedChangeListener((v,on)->{
+                if(on){classic=xfce;getPreferences(0).edit().putBoolean("classic",xfce).apply();}
+            });
+        }
+        card.addView(layout);
+        Button run=new Button(this);
+        run.setText("Запустить рабочий стол");run.setAllCaps(false);
+        run.setTextColor(0xff072822);run.setTextSize(16);
+        run.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xff72e2c6));
+        run.setOnClickListener(v->launch(Engine.Mode.ARM));card.addView(run);
         CheckBox metrics=new CheckBox(this);
         metrics.setText("Тестовый режим · CPU и память");
         metrics.setTextColor(light?0xff102131:0xff9bf5dd);
@@ -123,7 +151,6 @@ public final class Main extends Activity {
         metrics.setOnCheckedChangeListener((v,on)->getPreferences(0).edit().putBoolean("metrics",on).apply());
         box.addView(metrics);
         label(box,"Касание счётчика сворачивает его, удержание отключает.",13);
-        button(box,"Запустить рабочий стол",()->launch(Engine.Mode.ARM));
         LinearLayout tools=new LinearLayout(this);box.addView(tools);
         button(tools,"ARM64 Shell",()->launch(Engine.Mode.TOOLS));
         button(tools,"x86-64",()->launch(Engine.Mode.PC));
@@ -261,7 +288,7 @@ public final class Main extends Activity {
             root.addView(row);
         }else{
             button(root,"Отменить запуск",this::onBackPressed);
-            report(engine,"Debian ARM64  /  XFCE\nПервый запуск может занять несколько минут.");
+            report(engine,"Debian ARM64  /  "+(classic?"XFCE":"JWM")+"\nПервый запуск может занять несколько минут.");
         }
         attachMeter();engine.start();monitor.run();
     }
@@ -331,10 +358,10 @@ public final class Main extends Activity {
         return row;
     }
     void apps(){
-        String[] names={"Терминал","Файлы","Текстовый редактор","Браузер · NetSurf","Документы · AbiWord","Таблицы · Gnumeric","Рабочий стол",
+        String[] names={"Firefox ESR","Установить программу","Запустить программу","Проверить интернет","Терминал","Файлы","Текстовый редактор","Браузер · NetSurf","Документы · AbiWord","Таблицы · Gnumeric","Рабочий стол",
             "Окно слева","Окно справа","Закрыть окно","Светлая тема","Тёмная тема","Синхронизировать диск","Из Android в Exchange","Из Exchange в Android"};
-        String[] cmd={"terminal","files","editor","browser","writer","sheet","desktop","left","right","close","light","dark","sync"};
-        new AlertDialog.Builder(this).setTitle("Debian  •  XFCE").setItems(names,(dlg,i)->{
+        String[] cmd={"firefox","packages","runapp","online","terminal","files","editor","browser","writer","sheet","desktop","left","right","close","light","dark","sync"};
+        new AlertDialog.Builder(this).setTitle(classic?"Debian  •  XFCE":"Debian  •  JWM").setItems(names,(dlg,i)->{
             if(engine==null)return;
             if(i==cmd.length){
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -342,6 +369,7 @@ public final class Main extends Activity {
                 return;
             }
             if(i==cmd.length+1){engine.files.choose();return;}
+            if(cmd[i].equals("firefox"))toast("Запускается Firefox. Первый запуск может занять несколько минут.");
             command(cmd[i]);
             if(cmd[i].equals("light")||cmd[i].equals("dark")){getPreferences(0).edit().putBoolean("light",cmd[i].equals("light")).apply();theme();}
         }).show();
