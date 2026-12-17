@@ -1,0 +1,37 @@
+name: Publish tested 0.9 APK
+on:
+  push:
+    branches: [publish-v0.9]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LinuxPocket-0.9-debug
+          run-id: 50003271664
+          github-token: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify LinuxPocket.apk
+          mv LinuxPocket.apk LinuxPocket-0.9.apk
+          cat > notes.md <<'END'
+          [Скачать LinuxPocket-0.9.apk](https://github.com/DSIFYB/LinuxForAndroid/releases/download/v0.9/LinuxPocket-0.9.apk)
+
+          В Debian ARM64 откройте «Программы» → «Из Android в Exchange» или «Из Exchange в Android». Для экспорта положите файл в ~/Exchange. Передача до 64 МиБ за один раз, проверка SHA-256, сохранение имён и защита от перезаписи при импорте. Интернет для обмена не нужен.
+
+          Монитор ресурсов сохранён. Гостевой сборщик статистики переписан на Rust.
+
+          Тестовая сборка Android 10+ ARM64 устанавливается рядом с 0.8 с отдельным диском. Рекомендуется 4 ГиБ свободного места. На физическом смартфоне сборка пока не проверена.
+
+          [Инструкция](https://github.com/DSIFYB/LinuxForAndroid/blob/v0.9/README.md)
+          END
+          echo >> notes.md
+          echo "SHA-256 $(sha256sum LinuxPocket-0.9.apk | cut -d' ' -f1)" >> notes.md
+          gh release create v0.9 LinuxPocket-0.9.apk -R DSIFYB/LinuxForAndroid --target c45ed33039eaefd694f7899511c32825f6dc721f --title 'Linux Pocket Exchange 0.9 — обмен файлами и мониторинг' --notes-file notes.md
+
