@@ -1,4 +1,4 @@
-Linux Pocket 0.3
+Linux Pocket 0.6
 The v86 emulator (3d290f2) includes a Rust x86 core compiled to WebAssembly.
 BSD 2-Clause license in assets/LICENSE. https://github.com/copy/v86/tree/3d290f2
 SeaBIOS and VGA BIOS from the same distribution. https://www.seabios.org/
@@ -10,3 +10,13 @@ Debian 12 i386 kernel and userland from https://deb.debian.org/debian/
 Package versions and SHA-256 in debian/packages.lock in the source tree.
 Copyright notices under /usr/share/doc in the guest.
 Source packages at https://sources.debian.org/ and https://snapshot.debian.org/
+
+0.6 additions
+Debian bookworm ARM64 XFCE, cloud kernels and amd64 BusyBox guest.
+QEMU Android binaries, BusyBox tools and libraries from https://packages.termux.dev/
+Package versions and SHA-256 are in engine/*.lock in the source tree.
+Build recipes and patches: https://github.com/termux/termux-packages
+QEMU (GPLv2): https://www.qemu.org/download/
+BusyBox (GPLv2): https://busybox.net/downloads/
+XFCE: https://archive.xfce.org/
+Individual components retain their own copyrights and licensing terms.

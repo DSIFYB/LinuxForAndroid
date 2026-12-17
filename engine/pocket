@@ -46,10 +46,15 @@ while true; do
     case "$action" in
         check)
             echo POCKET_CHECK
-            LC_ALL=C apt-get check 2>&1 | head -30
-            if [ -f /opt/hello.deb ]; then LC_ALL=C apt-get -y install /opt/hello.deb && hello; fi
+            LC_ALL=C apt-get check && echo POCKET_APT_OK
+            if [ -f /opt/hello.deb ]; then LC_ALL=C apt-get -y install /opt/hello.deb && LC_ALL=C hello; fi
             busybox su -p pocket -c 'sudo -n id'
-            ls /home/pocket/Exchange/Android-* 2>/dev/null | head -1
+            for f in /home/pocket/Exchange/Android-*; do
+                if [[ -f "$f" && ! -L "$f" && $(head -c 6 "$f") = Hello ]]; then
+                    echo POCKET_PERSISTED
+                    break
+                fi
+            done
             echo POCKET_CHECK_END;;
         receive)
             tmp=$(mktemp)

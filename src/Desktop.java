@@ -29,7 +29,7 @@ final class Desktop extends View implements Rfb.Screen {
         if(Pixels.expand(rgb,colors,w*h))image.setPixels(colors,0,w,x,y,w,h);
     }
     public void frame(){
-        if(!shown){shown=true;app.runOnUiThread(()->app.show(this));}
+        if(!shown&&colors.length>0){shown=true;app.runOnUiThread(()->app.show(this));}
         postInvalidateOnAnimation();
     }
     float scale(){return zoom*Math.min((float)getWidth()/image.getWidth(),(float)getHeight()/image.getHeight());}

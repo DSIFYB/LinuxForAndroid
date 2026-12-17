@@ -135,8 +135,9 @@ final class Engine {
             String s;
             while((s=br.readLine())!=null){
                 if(arm&&exchange(s))continue;
+                if(arm&&s.equals("POCKET_DISPLAY"))log("Подготовка рабочего стола XFCE…");
                 log(s.replace(password,"********"));
-                if(arm&&s.contains("POCKET_DISPLAY")&&!closing){
+                if(arm&&s.equals("POCKET_LAUNCHED")&&!closing){
                     new Thread(this::connect,"pocket-display").start();
                 }
             }

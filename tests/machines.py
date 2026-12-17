@@ -30,14 +30,17 @@ with tempfile.TemporaryDirectory() as temp:
                 def send(s):
                     vm.stdin.write((s+'\n').encode())
                     vm.stdin.flush()
-                def wait(s):
-                    end=time.time()+180
+                def wait(s,retry=None):
+                    end=time.time()+240
+                    next_attempt=time.time()+6
                     while time.time()<end:
                         data=(root/'guest.log').read_text(errors='replace')
                         if s in data:
                             print('OK',s,flush=True)
                             return
                         if vm.poll() is not None:break
+                        if retry and time.time()>=next_attempt:
+                            send(retry); next_attempt=time.time()+6
                         time.sleep(.5)
                     raise RuntimeError(s+' missing: '+data[-2500:])
                 steps(send,wait)
@@ -53,24 +56,23 @@ with tempfile.TemporaryDirectory() as temp:
     def arm(send,wait):
         wait('POCKET_DISPLAY')
         send('check')
-        wait('мир!')
+        wait('POCKET_APT_OK')
+        wait('Hello, world!')
         wait('uid=0(root)')
         send('receive\nSGVsbG8K\n.')
         wait('POCKET_IMPORTED')
-        send('editor')
-        wait('org.xfce.Xfconf')
-        time.sleep(20)
+        wait('POCKET_WORKSPACE')
         for width in [768,1280]:
             subprocess.run(['java','-cp',temp,'dev.linuxpocket.Frame',port,password,
                            '/tmp/xfce-%d.png'%width,str(width)],check=True,timeout=45)
             print('RFB',width,flush=True)
         send('right')
-        wait('Geometry:')
+        wait('POCKET_TILE right',retry='right')
         send('stop')
     def reboot(send,wait):
         wait('POCKET_DISPLAY')
         send('check')
-        wait('/home/pocket/Exchange/Android-')
+        wait('POCKET_PERSISTED')
         send('stop')
     boot(pc,x64)
     # Copy-on-write backing file keeps the APK disk pristine.

@@ -15,7 +15,13 @@ left|right)
     read -r w h <<< "$(xdotool getdisplaygeometry)"
     x=0; [ "$1" = right ] && x=$((w/2))
     wmctrl -r :ACTIVE: -b remove,maximized_vert,maximized_horz
-    id=$(xdotool getactivewindow)
+    id=$(xdotool getactivewindow) || exit 1
     xdotool windowsize "$id" "$((w/2-12))" "$((h-96))" windowmove "$id" "$x" 34
-    xdotool getwindowgeometry "$id";;
+    sleep 1
+    geometry=$(xdotool getwindowgeometry --shell "$id") || exit 1
+    new_x=$(printf '%s\n' "$geometry" | sed -n 's/^X=//p')
+    new_w=$(printf '%s\n' "$geometry" | sed -n 's/^WIDTH=//p')
+    if ((new_w>0 && new_w<=w/2+32 && new_x>=x-32 && new_x<=x+32)); then
+        echo "POCKET_TILE $1"
+    fi;;
 esac
