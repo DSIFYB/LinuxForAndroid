@@ -1,0 +1,27 @@
+# Sourced by the guest console. No resident monitoring daemon.
+metrics() {
+    local key val rest total available u n s idle io irq soft steal
+    local path line name pid rows='' pages
+    while read -r key val rest; do
+        case "$key" in
+            MemTotal:) total=$val;;
+            MemAvailable:) available=$val; break;;
+        esac
+    done </proc/meminfo
+    read -r key u n s idle io irq soft steal rest </proc/stat
+    for path in /proc/[0-9]*/stat; do
+        read -r line 2>/dev/null <"$path" || continue
+        [[ $line == *") "* ]] || continue
+        pid=${line%% *}
+        name=${line#*(}
+        name=${name%)*}
+        # Skip kernel threads. This pinned ARM64 cloud kernel uses 4 KiB pages.
+        local -a f
+        read -ra f <<< "${line##*) }"
+        pages=${f[21]}
+        [[ $pages =~ ^[1-9][0-9]*$ ]] || continue
+        rows+=" $pid,${f[19]},${name//[^a-zA-Z0-9_.-]/_},$((f[11]+f[12])),$((pages*4))"
+        (( ${#rows} < 16000 )) || break
+    done
+    printf 'POCKET_STATS %s %s %s %s%s\n' "$total" "$available" "$((u+n+s+idle+io+irq+soft+steal))" "$((idle+io))" "$rows"
+}

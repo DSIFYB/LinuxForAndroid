@@ -50,16 +50,34 @@ public final class Main extends Activity {
     }
     protected void onResume(){
         super.onResume();hidden=false;
+        if(meter!=null)meter.resume();
         if(engine!=null)monitor.run();
         if(web!=null){web.onResume();monitor.run();}
     }
     protected void onPause(){
+        if(meter!=null)meter.pause();
         hidden=true;if(engine!=null&&!engine.closing){commandIfArm();engine.pause(true);}timer.removeCallbacks(monitor);
         if(web!=null){throttle();web.onPause();}
         super.onPause();
     }
     void commandIfArm(){if(engine.mode==Engine.Mode.ARM)command("sync");}
+    Meter meter;
+    void attachMeter(){
+        if(!getPreferences(0).getBoolean("metrics",true))return;
+        if(meter==null)meter=new Meter(this);
+        root.addView(meter,0,new LinearLayout.LayoutParams(-1,-2));
+        if(!hidden)meter.resume();
+    }
+    void dropMeter(){
+        if(meter!=null){meter.dispose();root.removeView(meter);meter=null;}
+    }
+    void toggleMeter(){
+        boolean enable=meter==null;
+        getPreferences(0).edit().putBoolean("metrics",enable).apply();
+        if(enable)attachMeter();else dropMeter();
+    }
     void close(){
+        dropMeter();
         timer.removeCallbacks(monitor);
         root.removeAllViews();
         if(web!=null){web.destroy();web=null;}
@@ -95,9 +113,16 @@ public final class Main extends Activity {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         box.setPadding(48,48,48,48);scroll.addView(box);root.addView(scroll);
         label(box,"Linux Pocket",32);
-        label(box,"ARM64   /   0.7   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
+        label(box,"ARM64   /   0.8   •   "+getFilesDir().getUsableSpace()/1073741824+" ГиБ свободно",15);
         label(box,"Debian 12  ·  XFCE",24);
         label(box,"Графическая машина ARM64 с диском 2 ГиБ. Данные останутся после выключения.",16);
+        CheckBox metrics=new CheckBox(this);
+        metrics.setText("Тестовый режим · CPU и память");
+        metrics.setTextColor(light?0xff102131:0xff9bf5dd);
+        metrics.setChecked(getPreferences(0).getBoolean("metrics",true));
+        metrics.setOnCheckedChangeListener((v,on)->getPreferences(0).edit().putBoolean("metrics",on).apply());
+        box.addView(metrics);
+        label(box,"Касание счётчика сворачивает его, удержание отключает.",13);
         button(box,"Запустить рабочий стол",()->launch(Engine.Mode.ARM));
         LinearLayout tools=new LinearLayout(this);box.addView(tools);
         button(tools,"ARM64 Shell",()->launch(Engine.Mode.TOOLS));
@@ -160,6 +185,7 @@ public final class Main extends Activity {
                 return new WebResourceResponse("text/plain","utf-8",null);
             }
         });
+        attachMeter();
         root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
         HorizontalScrollView bar=new HorizontalScrollView(this);
         LinearLayout row=new LinearLayout(this);bar.addView(row);root.addView(bar);
@@ -187,6 +213,7 @@ public final class Main extends Activity {
                 button(row,arrows[i],()->js("vm.keyboard_send_scancodes([224,"+code+",224,"+(code+128)+"])"));
             }
         }
+        button(row,"Ресурсы",this::toggleMeter);
         button(row,"Выход",this::onBackPressed);
         web.loadUrl(ORIGIN+"index.html?ram="+ram+"&os="+(debian?"debian":"tiny")+(fresh?"#new":""));
         monitor.run();
@@ -229,13 +256,14 @@ public final class Main extends Activity {
             };
             field.setOnEditorActionListener((v,a,e)->{send.run();return true;});
             button(row,"↵",send);
+            button(row,"Ресурсы",this::toggleMeter);
             button(row,"Выход",this::onBackPressed);
             root.addView(row);
         }else{
             button(root,"Отменить запуск",this::onBackPressed);
             report(engine,"Debian ARM64  /  XFCE\nПервый запуск может занять несколько минут.");
         }
-        engine.start();monitor.run();
+        attachMeter();engine.start();monitor.run();
     }
     void report(Engine from,String line){
         if(engine!=from||output==null)return;
@@ -246,7 +274,7 @@ public final class Main extends Activity {
     void finished(Engine from){
         if(engine!=from)return;
         timer.removeCallbacks(monitor);
-        engine=null;desktop=null;
+        dropMeter();engine=null;desktop=null;
         if(from.closing){home();return;}
         root.removeAllViews();
         root.addView(console,new LinearLayout.LayoutParams(-1,0,1));
@@ -257,6 +285,7 @@ public final class Main extends Activity {
         if(engine==null||engine.closing||engine.rfb!=d.rfb)return;
         desktop=d;
         root.removeAllViews();
+        attachMeter();
         root.addView(d,new LinearLayout.LayoutParams(-1,0,1));
         dock=new LinearLayout(this);
         dock.setOrientation(1);
@@ -280,6 +309,10 @@ public final class Main extends Activity {
             command("full");dock.setVisibility(View.GONE);
             if(Build.VERSION.SDK_INT>=30)getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
             toast("Назад — вернуть панель");
+        });
+        button(row,"Ресурсы",this::toggleMeter);
+        button(row,"Копировать замеры",()->{
+            if(meter!=null)meter.copyReport();else toast("Сначала включите «Ресурсы»");
         });
         button(row,"Выход",this::onBackPressed);
         LinearLayout keys=strip(dock);

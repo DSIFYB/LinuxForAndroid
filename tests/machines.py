@@ -7,7 +7,7 @@ cache=Path(os.environ.get('ENGINE_CACHE','.engine')).resolve()
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp)
     subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',temp,
-                    'src/Rfb.java','tests/Frame.java'],check=True)
+                    'src/Rfb.java','tests/Frame.java','src/Usage.java','tests/UsageTest.java'],check=True)
     pc=['qemu-system-x86_64','-L',str(assets),'-machine','pc','-cpu','max','-m','384',
         '-nodefaults','-kernel',str(assets/'pc.bin'),'-initrd',str(assets/'pc.img'),
         '-append','console=ttyS0 loglevel=3','-display','none','-monitor','none',
@@ -76,6 +76,20 @@ with tempfile.TemporaryDirectory() as temp:
         for app,title in [('browser','Linux Pocket Offline'),('writer','abiword.Abiword'),('sheet','gnumeric')]:
             send(app)
             wait(title,retry='windows')
+        send('stats')
+        wait('POCKET_STATS ')
+        wait(',gnumeric,',retry='stats')
+        time.sleep(2)
+        send('stats')
+        wait_for_stats = time.monotonic()+45
+        while True:
+            samples=[line for line in (root/'guest.log').read_text(errors='replace').splitlines()
+                     if line.startswith('POCKET_STATS ') and ',gnumeric,' in line]
+            if len(samples)>=2:break
+            if time.monotonic()>wait_for_stats:raise RuntimeError('Second resource sample missing')
+            time.sleep(.5)
+        subprocess.run(['java','-cp',temp,'dev.linuxpocket.UsageTest','guest'],
+                       input='\n'.join(samples[-2:]),text=True,check=True)
         send('stop')
     def reboot(send,wait):
         wait('POCKET_DISPLAY')
