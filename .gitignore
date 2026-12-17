@@ -12,3 +12,8 @@ assets/debian.img
 assets/aliases.txt
 assets/*.img
 assets/*.gz
+
+# Local Android signing material
+*.p12
+*.pfx
+*.keystore

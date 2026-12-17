@@ -17,6 +17,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Check release APK safeguards without keys
+        run: bash tests/release-apk.sh
       - name: Install disk and virtual machine tools
         run: |
           sudo apt-get update
