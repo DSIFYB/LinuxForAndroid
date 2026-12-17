@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
                     next_attempt=time.time()+6
                     while time.time()<end:
                         data=(root/'guest.log').read_text(errors='replace')
-                        if s in data:
+                        if any(s in line and (retry!='windows' or line.startswith('POCKET_WINDOW ')) for line in data.splitlines()):
                             print('OK',s,flush=True)
                             return
                         if vm.poll() is not None:break

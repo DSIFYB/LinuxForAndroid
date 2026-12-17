@@ -18,6 +18,7 @@ install -m755 engine/pocket "$root/sbin/pocket"
 for f in exchange action session desktop; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
 glib-compile-schemas "$root/usr/share/glib-2.0/schemas"
 update-mime-database "$root/usr/share/mime" 2>/dev/null
+chmod 755 "$root/opt"
 install -m644 engine/start.html "$root/opt/start.html"
 mkdir -p "$root/etc/ssl/certs"
 cat "$root"/usr/share/ca-certificates/mozilla/*.crt > "$root/etc/ssl/certs/ca-certificates.crt"
