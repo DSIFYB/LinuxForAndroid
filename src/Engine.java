@@ -23,7 +23,7 @@ final class Engine {
     final ExecutorService input=Executors.newSingleThreadExecutor();
     final String password;
     volatile Process process;
-    volatile boolean ready,developerWorkspace;
+    volatile boolean ready,developerWorkspace,codeLauncher;
     volatile String stats="";
     volatile long statsAt;
     final Usage usage=new Usage();
@@ -194,6 +194,7 @@ final class Engine {
                     continue;
                 }
                 if(arm&&s.equals("POCKET_DEV_AVAILABLE"))developerWorkspace=true;
+                if(arm&&s.equals("POCKET_CODE_LAUNCHER"))codeLauncher=true;
                 if(arm&&s.equals("POCKET_DISPLAY")){
                     startup(BootTrace.Stage.VNC);
                     ready=true;log("Подготовка рабочего стола…");

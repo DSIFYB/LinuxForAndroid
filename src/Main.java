@@ -449,12 +449,20 @@ public final class Main extends Activity {
                 .setNegativeButton("Закрыть",null).show();
             return;
         }
-        String[] labels={"Терминал в Projects","Открыть папку проектов","Лёгкий редактор",
+        String[] labels={"Терминал в Projects","Открыть папку проектов","Лёгкий редактор","VS Code (если установлен)",
             "Новый проект Python","Новый проект C / CMake",
             "Установить Git и Geany","Установить C/C++ и CMake","Проверить скорость инструментов"};
-        String[] actions={"dev-terminal","dev-files","dev-editor","dev-python","dev-c","dev-git","dev-build","dev-bench"};
+        String[] actions={"dev-terminal","dev-files","dev-editor","dev-code","dev-python","dev-c","dev-git","dev-build","dev-bench"};
         new AlertDialog.Builder(this).setTitle("Разработка · Debian")
-            .setItems(labels,(d,i)->command(actions[i])).setNegativeButton("Закрыть",null).show();
+            .setItems(labels,(d,i)->{
+                if(!actions[i].equals("dev-code")){command(actions[i]);return;}
+                if(engine==null||engine.closing)return;
+                if(engine.codeLauncher){command("dev-code");return;}
+                new AlertDialog.Builder(this).setTitle("VS Code · старый диск Debian")
+                    .setMessage("На этом диске нет ярлыка. Если VS Code уже установлен, откройте терминал и введите: code --disable-gpu .")
+                    .setPositiveButton("Терминал в Projects",(help,which)->command("dev-terminal"))
+                    .setNegativeButton("Закрыть",null).show();
+            }).setNegativeButton("Закрыть",null).show();
     }
     void openExchangeHome(){
         if(engine==null||engine.closing)return;
