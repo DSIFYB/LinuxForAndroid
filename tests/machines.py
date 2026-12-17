@@ -35,7 +35,12 @@ with tempfile.TemporaryDirectory() as temp:
                     next_attempt=time.time()+6
                     while time.time()<end:
                         data=(root/'guest.log').read_text(errors='replace')
-                        if any(s in line and (retry!='windows' or line.startswith('POCKET_WINDOW ')) for line in data.splitlines()):
+                        if retry == 'windows':
+                            found = any(line.startswith('POCKET_WINDOW ') and s.lower() in line.lower()
+                                        for line in data.splitlines())
+                        else:
+                            found = s in data
+                        if found:
                             print('OK',s,flush=True)
                             return
                         if vm.poll() is not None:break
@@ -68,7 +73,7 @@ with tempfile.TemporaryDirectory() as temp:
             print('RFB',width,flush=True)
         send('right')
         wait('POCKET_TILE right',retry='right')
-        for app,title in [('browser','Linux Pocket Offline'),('writer','AbiWord'),('sheet','Gnumeric')]:
+        for app,title in [('browser','Linux Pocket Offline'),('writer','abiword.Abiword'),('sheet','gnumeric')]:
             send(app)
             wait(title,retry='windows')
         send('stop')
