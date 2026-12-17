@@ -1,7 +1,7 @@
-name: Publish tested 0.10 APK
+name: Publish tested Linux Pocket 0.11 APK
 on:
   push:
-    branches: [publish-v0.10]
+    branches: [publish-v0.11]
 permissions:
   actions: read
   contents: write
@@ -11,27 +11,26 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: LinuxPocket-0.10-debug
-          run-id: 50012918206
+          name: LinuxPocket-0.11-debug
+          run-id: 50131384223
           github-token: ${{ github.token }}
       - env:
           GH_TOKEN: ${{ github.token }}
+          TARGET: 4f7a11ac6d96369d6a3f9c8791773e8a78fba4c1
         run: |
-          set -eu
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify LinuxPocket.apk
-          mv LinuxPocket.apk LinuxPocket-0.10.apk
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TARGET" --jq .tree.sha)" = 84868fab79281be1a645d04ad66bc38e6e0a1fbc
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs LinuxPocket.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging LinuxPocket.apk > package.txt
+          grep -F "package: name='dev.linuxpocket.desktop.v011' versionCode='11' versionName='0.11'" package.txt
+          grep -F "launchable-activity: name='dev.linuxpocket.Main'" package.txt
+          mv LinuxPocket.apk LinuxPocket-0.11.apk
+          sha256sum LinuxPocket-0.11.apk > LinuxPocket-0.11.apk.sha256
           cat > notes.md <<'END'
-          [Скачать LinuxPocket-0.10.apk](https://github.com/DSIFYB/LinuxForAndroid/releases/download/v0.10/LinuxPocket-0.10.apk)
+          Тестовая сборка Android 10+ (ARM64). В нижней панели Debian появилась кнопка «Обмен» для импорта и экспорта документов. Повторный импорт предельно длинных имён UTF-8 теперь сохраняет обе копии. Старое меню обмена сохранено.
 
-          Включены Firefox ESR для ARM64, NetSurf, облегчённый рабочий стол JWM и классический XFCE. Используйте «Программы» → «Firefox ESR» или «Установить программу». Для установки введите имя пакета Debian, например htop, подтвердите клавишей y и нажмите Enter.
+          APK устанавливается рядом с 0.10 и 0.9 и создаёт отдельный гостевой диск. Прежние файлы остаются в старой версии: экспортируйте нужные копии в Android и импортируйте их в 0.11. Не удаляйте старую версию и не очищайте её данные до проверки.
 
-          Первый запуск Firefox под программной эмуляцией может занять несколько минут. Проверить подключение можно через «Программы» → «Проверить интернет».
-
-          Тестовая сборка Android 10+ ARM64 устанавливается рядом с 0.9 и создаёт собственный диск 4 ГиБ. Желательно от 6 ГиБ свободного места. Не удаляйте предыдущую версию до переноса документов. На физическом смартфоне сборка пока не проверена.
-
-          [Инструкция](https://github.com/DSIFYB/LinuxForAndroid/blob/v0.10/README.md)
+          Пройдены [проверки GitHub](https://github.com/DSIFYB/LinuxForAndroid/actions/runs/50131384223): сборка Android, нативные тесты, запуск гостей QEMU и снимок Debian. Физический Samsung S25 FE не проверялся.
           END
-          echo >> notes.md
-          echo "SHA-256 $(sha256sum LinuxPocket-0.10.apk | cut -d' ' -f1)" >> notes.md
-          gh release create v0.10 LinuxPocket-0.10.apk -R DSIFYB/LinuxForAndroid --target a6cbf3c35fd7ec8759eb6c7f0762b00530243a28 --title 'Linux Pocket Desktop 0.10 — Firefox ESR, APT и быстрый запуск' --notes-file notes.md
-
+          gh release create v0.11 LinuxPocket-0.11.apk LinuxPocket-0.11.apk.sha256 -R "$GITHUB_REPOSITORY" --target "$TARGET" --prerelease --title 'Linux Pocket Desktop 0.11 — обмен файлами' --notes-file notes.md
