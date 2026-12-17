@@ -1,0 +1,37 @@
+name: Publish tested 0.8 APK
+on:
+  push:
+    branches: [publish-v0.8]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LinuxPocket-0.8-debug
+          run-id: 49988903620
+          github-token: ${{ github.token }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify LinuxPocket.apk
+          mv LinuxPocket.apk LinuxPocket-0.8.apk
+          cat > notes.md <<'END'
+          [Скачать LinuxPocket-0.8.apk](https://github.com/DSIFYB/LinuxForAndroid/releases/download/v0.8/LinuxPocket-0.8.apk)
+
+          Включите «Тестовый режим · CPU и память» на главной. Счётчик работает с начала запуска. Касание панели сворачивает её, удержание отключает. На рабочем столе прокрутите панель до «Ресурсы» или «Копировать замеры».
+
+          В отчёте до 30 показаний CPU и памяти процессов интерфейса и QEMU, нагрев телефона, доступная память и ведущие процессы Debian. Для Android 100% CPU соответствует одному ядру, в Debian — всей виртуальной машине. Не складывайте память QEMU и Debian.
+
+          Тестовая сборка Android 10+ ARM64 устанавливается рядом с 0.7 с отдельным диском. Рекомендуется 4 ГиБ свободного места. На физическом смартфоне сборка пока не проверена. Некоторые версии Android могут ограничить доступ к статистике QEMU.
+
+          [Инструкция](https://github.com/DSIFYB/LinuxForAndroid/blob/v0.8/README.md)
+          END
+          echo >> notes.md
+          echo "SHA-256 $(sha256sum LinuxPocket-0.8.apk | cut -d' ' -f1)" >> notes.md
+          gh release create v0.8 LinuxPocket-0.8.apk -R DSIFYB/LinuxForAndroid --target 2be2dbe95c0defd61bcc7e94b29dcbda64e5072c --title 'Linux Pocket Monitor 0.8 — монитор ресурсов' --notes-file notes.md
+
