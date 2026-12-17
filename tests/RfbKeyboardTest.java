@@ -98,6 +98,22 @@ public final class RfbKeyboardTest {
         }
     }
 
+    private static void recoverPaste(){
+        PasteDraft draft=new PasteDraft();
+        Object oldDesktop=new Object(),newDesktop=new Object();
+        PasteDraft.Attempt initial=new PasteDraft.Attempt(oldDesktop,"тест 你好📱");
+        draft.accepted(initial);
+        if(draft.pending()!=initial||draft.recoverable())throw new AssertionError("Pending draft");
+        if(!draft.finish(initial,false)||!draft.recoverable()||!draft.text().equals(initial.text))
+            throw new AssertionError("Lost interrupted text");
+        if(draft.finish(initial,true)||!draft.recoverable())throw new AssertionError("Late completion cleared draft");
+        PasteDraft.Attempt manual=new PasteDraft.Attempt(newDesktop,draft.text());
+        draft.accepted(manual);
+        if(draft.finish(initial,true)||draft.pending()!=manual)throw new AssertionError("Stale callback");
+        if(!draft.finish(manual,true)||!draft.text().isEmpty()||draft.recoverable())
+            throw new AssertionError("Keep only interrupted text");
+    }
+
     public static void main(String[] args)throws Exception{
         int[] mods={0xffe3,0xffe9,0xffe1};
         if(batch("",mods).calls!=0)throw new AssertionError("Empty paste");
@@ -111,6 +127,7 @@ public final class RfbKeyboardTest {
             throw new AssertionError("Ordinary limit");
         batch(max,mods);
         loopback(longInput,mods);
+        recoverPaste();
         try{
             RfbKeyboard.send(large,mods,(bytes,size)->{throw new AssertionError("Partial oversized paste");});
             throw new AssertionError("Accepted too large");

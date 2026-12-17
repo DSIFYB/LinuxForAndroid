@@ -88,17 +88,21 @@ final class Desktop extends View implements Rfb.Screen {
         for(int mod:modifiers)send(()->rfb.key(mod,false));
         modifiers.clear();
     }
-    TextResult text(String s){
-        if(s.isEmpty())return TextResult.ACCEPTED;
+    TextResult text(String s,java.util.function.Consumer<Boolean> completion){
         if(!typing.compareAndSet(false,true))return TextResult.BUSY;
         int[] release=new int[modifiers.size()];
         int next=0;
         for(int code:modifiers)release[next++]=code;
         try{
             input.execute(()->{
-                try{rfb.text(s,release);}
+                boolean written=false;
+                try{rfb.text(s,release);written=true;}
                 catch(IOException e){rfb.close();}
-                finally{typing.set(false);}
+                finally{
+                    typing.set(false);
+                    boolean result=written;
+                    app.runOnUiThread(()->completion.accept(result));
+                }
             });
         }catch(RejectedExecutionException closed){
             typing.set(false);return TextResult.DISCONNECTED;
