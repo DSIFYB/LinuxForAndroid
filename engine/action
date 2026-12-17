@@ -6,7 +6,7 @@ firefox) exec /usr/local/bin/web;;
 packages|online|runapp) exec xterm -fa "DejaVu Sans Mono" -fs 14 -geometry 70x22 -bg '#102131' -fg '#edf8ff' -e "/usr/local/bin/$1";;
 dev-terminal|dev-python|dev-c|dev-git|dev-build|dev-bench)
     exec xterm -fa "DejaVu Sans Mono" -fs 14 -geometry 70x22 -bg '#102131' -fg '#edf8ff' -T 'Pocket Development' -e /usr/local/bin/develop "$1";;
-dev-files|dev-editor) exec /usr/local/bin/develop "$1";;
+dev-files|dev-editor|dev-code) exec /usr/local/bin/develop "$1";;
 editor) mousepad;;
 browser) exec netsurf-gtk file:///opt/start.html;;
 writer) exec abiword;;

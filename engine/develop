@@ -51,6 +51,20 @@ dev-files)
 dev-editor)
     if command -v geany >/dev/null; then exec geany; fi
     exec mousepad;;
+dev-code)
+    if command -v code >/dev/null; then
+        projects
+        exec code --disable-gpu "$base"
+    fi
+    exec xterm -fa "DejaVu Sans Mono" -fs 14 -geometry 70x22 -T 'VS Code - Linux Pocket' -e /bin/bash "$0" dev-code-help;;
+dev-code-help)
+    echo 'VS Code не установлен в этом Debian.'
+    echo 'В Firefox внутри Debian откройте code.visualstudio.com/download'
+    echo 'и выберите .deb → Arm64. Сначала проверьте свободное место: df -h /'
+    echo 'Инструкция Microsoft: https://code.visualstudio.com/docs/setup/linux'
+    echo 'Ярлык ничего не загружает, не устанавливает и не добавляет репозиторий.'
+    echo 'Пока можно использовать «Лёгкий редактор».'
+    finish 0;;
 dev-python)
     projects
     folder=$(mktemp -d "$base/python-XXXXXX")

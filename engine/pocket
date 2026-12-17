@@ -48,6 +48,7 @@ unset password word
 umask 022
 echo "POCKET_BOOT $(uname -m) Debian $(cat /etc/debian_version)"
 echo POCKET_DEV_AVAILABLE
+echo POCKET_CODE_LAUNCHER
 export SIZE=${size:-1024x640}
 export HOME=/home/pocket USER=pocket LOGNAME=pocket
 cd "$HOME"
@@ -75,7 +76,7 @@ while true; do
             fi;;
         stop) sync; poweroff -f;;
         sync) sync; echo POCKET_SYNC;;
-        terminal|firefox|packages|online|runapp|files|editor|browser|writer|sheet|windows|left|right|full|next|close|desktop|light|dark|dev-terminal|dev-python|dev-c|dev-files|dev-editor|dev-git|dev-build|dev-bench)
+        terminal|firefox|packages|online|runapp|files|editor|browser|writer|sheet|windows|left|right|full|next|close|desktop|light|dark|dev-terminal|dev-python|dev-c|dev-files|dev-editor|dev-code|dev-git|dev-build|dev-bench)
             busybox su -p pocket -c "/usr/local/bin/action $action" & ;;
     esac
 done
