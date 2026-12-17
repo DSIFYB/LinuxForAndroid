@@ -75,7 +75,10 @@ final class Transfers {
             try(InputStream input=app.getContentResolver().openInputStream(source)){
                 if(input==null)throw new IOException("Файл недоступен");
                 String dest=x.put(name,input,progress);
-                return ()->app.toast("Сохранено в ~/Exchange/"+dest);
+                return ()->new AlertDialog.Builder(app).setTitle("Файл в Debian")
+                    .setMessage("Сохранено в ~/Exchange/"+dest+"\n\nЧтобы вернуть изменения на телефон, сохраните документ в Exchange и выберите экспорт.")
+                    .setPositiveButton("Файлы Debian",(d,i)->app.openExchangeHome())
+                    .setNegativeButton("Готово",null).show();
             }
         });
     }
@@ -83,7 +86,13 @@ final class Transfers {
         run("Файлы Debian",(x,progress)->{
             String[] files=x.list();
             return ()->{
-                if(files.length==0){app.toast("Сохраните файл в ~/Exchange");return;}
+                if(files.length==0){
+                    new AlertDialog.Builder(app).setTitle("Нет файлов для экспорта")
+                        .setMessage("Сохраните документ в папке Exchange внутри домашней папки Debian. Затем повторите экспорт.")
+                        .setPositiveButton("Файлы Debian",(d,i)->app.openExchangeHome())
+                        .setNegativeButton("Закрыть",null).show();
+                    return;
+                }
                 new AlertDialog.Builder(app).setTitle("Из ~/Exchange в Android")
                     .setItems(files,(d,i)->download(files[i])).show();
             };
