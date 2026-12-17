@@ -15,12 +15,13 @@ done
 python3 debian/image.py "$tmp" "$out/init.img"
 cp "$root"/boot/vmlinuz-* "$out/kernel.bin"
 install -m755 engine/pocket "$root/sbin/pocket"
-for f in exchange action session desktop; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
+for f in exchange action session desktop packages web online runapp dns; do install -m755 engine/$f "$root/usr/local/bin/$f"; done
 rustc --edition 2021 -C linker=rust-lld -C opt-level=3 -C strip=symbols -C panic=abort --target aarch64-unknown-linux-musl native/metrics.rs -o "$tmp/metrics"
 install -m755 "$tmp/metrics" "$root/usr/local/bin/metrics"
 glib-compile-schemas "$root/usr/share/glib-2.0/schemas"
 update-mime-database "$root/usr/share/mime" 2>/dev/null
 chmod 755 "$root/opt"
+install -m644 engine/jwm.xml "$root/opt/jwm.xml"
 install -m644 engine/start.html "$root/opt/start.html"
 mkdir -p "$root/etc/ssl/certs"
 cat "$root"/usr/share/ca-certificates/mozilla/*.crt > "$root/etc/ssl/certs/ca-certificates.crt"
@@ -55,7 +56,26 @@ printf "root:!:19000:0:99999:7:::\npocket:!:19000:0:99999:7:::\n" >etc/shadow
 chmod 600 etc/shadow
 echo '127.0.0.1 localhost pocket' >etc/hosts
 echo 'nameserver 10.0.2.3' >etc/resolv.conf
-echo 'deb http://deb.debian.org/debian bookworm main' >etc/apt/sources.list
+echo 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian bookworm main
+deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian-security bookworm-security main' >etc/apt/sources.list
+cat >etc/apt/apt.conf.d/90pocket <<'EOF'
+Acquire::Languages "none";
+Acquire::Retries "2";
+Acquire::ForceIPv4 "true";
+Acquire::https::Timeout "40";
+Acquire::GzipIndexes "true";
+APT::Install-Recommends "false";
+EOF
+mkdir -p etc/firefox-esr
+cat >usr/lib/firefox-esr/defaults/pref/pocket.js <<'EOF'
+pref("browser.shell.checkDefaultBrowser", false);
+pref("browser.startup.homepage_override.mstone", "ignore");
+pref("browser.aboutwelcome.enabled", false);
+pref("browser.startup.homepage", "file:///opt/start.html");
+pref("dom.ipc.processCount", 2);
+pref("dom.ipc.processCount.webIsolated", 1);
+pref("browser.cache.disk.capacity", 65536);
+EOF
 cd - >/dev/null
 truncate -s 0 "$out/debian.raw"
-mke2fs -q -t ext4 -F -b 4096 -m 0 -E lazy_itable_init=1 -d "$root" "$out/debian.raw" 2G
+mke2fs -q -t ext4 -F -b 4096 -m 0 -E lazy_itable_init=1 -d "$root" "$out/debian.raw" 4G

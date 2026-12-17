@@ -31,10 +31,12 @@ with tempfile.TemporaryDirectory() as temp:
                     vm.stdin.write((s+'\n').encode())
                     vm.stdin.flush()
                 def wait(s,retry=None):
-                    end=time.time()+240
+                    end=time.time()+(600 if s in ('POCKET_INSTALL_OK','Example Domain') else 240)
                     next_attempt=time.time()+6
                     while time.time()<end:
                         data=(root/'guest.log').read_text(errors='replace')
+                        if 'POCKET_NET_FAILED' in data:
+                            raise RuntimeError(data[-4500:])
                         if retry == 'windows':
                             found = any(line.startswith('POCKET_WINDOW ') and s.lower() in line.lower()
                                         for line in data.splitlines())
@@ -100,10 +102,28 @@ with tempfile.TemporaryDirectory() as temp:
         wait('POCKET_DISPLAY')
         send('check')
         wait('POCKET_PERSISTED')
+        wait('POCKET_WORKSPACE')
+        if os.getenv('POCKET_NETWORK_TEST'):
+            send('firefox')
+            wait('POCKET_HTTPS_OK')
+            wait('POCKET_INSTALL_OK')
+            wait('Example Domain',retry='windows')
+        else:
+            send('firefox')
+            wait('Linux Pocket Offline',retry='windows')
         send('stop')
     boot(pc,x64)
+    if os.getenv('POCKET_NETWORK_TEST'):
+        # Inject a test-only guest action in a disposable copy after APK signing.
+        fixture=root/'network.raw'
+        subprocess.run(['cp','--sparse=always',str(disk),str(fixture)],check=True)
+        cmds='rm /usr/local/bin/web\nwrite tests/network /usr/local/bin/web\nset_inode_field /usr/local/bin/web mode 0100755\n'
+        subprocess.run(['debugfs','-w','-f','-',str(fixture)],input=cmds,text=True,check=True)
+        disk=fixture
     # Copy-on-write backing file keeps the APK disk pristine.
     subprocess.run(['qemu-img','create','-q','-f','qcow2','-F','raw','-b',str(disk),str(root/'test.qcow2')],check=True)
     args[args.index('-drive')+1]=f'if=none,id=root,file={root}/test.qcow2,format=qcow2'
-    boot(args,arm)
+    full=args.copy()
+    full[full.index('-append')+1]+=' pocket.desktop=xfce'
+    boot(full,arm)
     boot(args,reboot)

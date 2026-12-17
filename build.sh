@@ -14,6 +14,8 @@ trap 'rm -rf "$out"' EXIT
 mkdir "$out/classes"
 mkdir -p "$out/lib/arm64-v8a"
 bash engine/prepare.sh "$out/lib/arm64-v8a"
+java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/DiskTest.java src/SparseDisk.java
+java -cp "$out" dev.linuxpocket.DiskTest "${ENGINE_CACHE:-.engine}/images/debian.raw" assets/armdisk.img
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$out" tests/UsageTest.java src/Usage.java
 java -cp "$out" dev.linuxpocket.UsageTest
 rustc --edition 2021 --test native/metrics.rs -o "$out/check-metrics"

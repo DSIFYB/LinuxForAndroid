@@ -1,0 +1,8 @@
+#!/bin/bash
+echo 'Проверка DNS и HTTPS'
+if curl -fsSL --max-time 40 https://deb.debian.org/debian/README -o /dev/null; then
+    echo 'Интернет доступен • Debian HTTPS'
+else
+    echo 'Проверьте интернет на телефоне. После смены сети перезапустите Debian.'
+fi
+read -rp 'Enter — закрыть'

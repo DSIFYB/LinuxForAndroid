@@ -1,0 +1,7 @@
+#!/bin/bash
+read -rp 'Команда запуска (например geany): ' app
+if [[ $app =~ ^[a-zA-Z0-9][a-zA-Z0-9.+_-]*$ ]] && type -P "$app" >/dev/null; then
+    exec "$app"
+fi
+echo 'Программа не найдена. Проверьте название команды.'
+read -rp 'Enter — закрыть'

@@ -39,7 +39,7 @@ jobs:
           RUSTUP_TOOLCHAIN=1.88.0 ./build.sh
           "$BT/apksigner" verify dist/LinuxPocket.apk
       - name: Boot ARM64 XFCE and x86-64
-        run: python3 tests/machines.py
+        run: POCKET_NETWORK_TEST=1 python3 tests/machines.py
       - name: Boot Debian and check snapshot
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
@@ -50,7 +50,7 @@ jobs:
           python3 ../tests/debian.py 192
       - uses: actions/upload-artifact@v4
         with:
-          name: LinuxPocket-0.9-debug
+          name: LinuxPocket-0.10-debug
           path: dist/LinuxPocket.apk
           compression-level: 0
           retention-days: 7

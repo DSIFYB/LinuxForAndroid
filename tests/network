@@ -1,0 +1,11 @@
+#!/bin/bash
+set -e
+export DBUS_SESSION_BUS_ADDRESS=$(cat "$XDG_RUNTIME_DIR/bus-address")
+trap 'echo POCKET_NET_FAILED' ERR
+curl -fsSL --max-time 60 https://deb.debian.org/debian/README -o /dev/null
+echo POCKET_HTTPS_OK
+sudo apt-get -o APT::Update::Error-Mode=any update
+sudo apt-get -y --no-install-recommends install htop
+htop --version
+echo POCKET_INSTALL_OK
+exec firefox-esr --new-window https://example.com/

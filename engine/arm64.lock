@@ -385,3 +385,12 @@ cb8c5f267abc6adf45766418f2fabf4a86ca8cab6137157f6a70aa2a87a0015f pool/main/p/pxl
 55758749095c758b9c39e1e2a4decb1b67dad70ba790447cf12fb4cccbe03f63 pool/main/a/abseil/libabsl20220623_20220623.1-1+deb12u2_arm64.deb
 2b59d0b5d5cedd5d8b47cae8395070a1403f9d4ba67e48ae29a203469ba50f91 pool/main/libp/libphonenumber/libphonenumber8_8.12.57+ds-3_arm64.deb
 1b0ee5895cda518b5ca1b9c38f33c5d303869f861c42a749f94d4c177d867954 pool/main/p/protobuf/libprotobuf32_3.21.12-3+deb12u1_arm64.deb
+880d20cb636d2c36b2f57c58ab284b442a1680365b488d3e696c147c4d84ef25 pool/main/c/curl/curl_7.88.1-10+deb12u15_arm64.deb
+ce0a43bd9646faba51e9501b0162b97e7a2ca18c9c1a300165e04bd6173dacc9 pool/main/j/jwm/jwm_2.4.3-1_arm64.deb
+9fa889400fcee4b92c8f4a2fafbb7f2cd33444d9ec1665a71002ab67c06114bb pool/main/a/alsa-lib/libasound2_1.2.8-1+b1_arm64.deb
+fe0780d2d3674b2977e0acb0d48b448ad72ba1642564b7dc537f55e839984c2d pool/main/a/alsa-lib/libasound2-data_1.2.8-1_all.deb
+f8abaf5b501fbe8ab4bf0cd1d1be60b6980265f055d65e32fd90f54b4297d387 pool/main/libe/libevent/libevent-2.1-7_2.1.12-stable-8_arm64.deb
+1b35f883f8645abd5992cd69c3d4aae23a94e2a696f0966bcc4ca0c09d2a98b2 pool/main/p/pango1.0/libpangoxft-1.0-0_1.50.12+ds-1_arm64.deb
+4932b9515748ca48311e00ca548741aef7822300c9c149c400fd0a7cb0b6c394 pool/main/libv/libvpx/libvpx7_1.12.0-1+deb12u5_arm64.deb
+8105d8367519c97035e80c143d21c5d6ad7f3e1d51139841f10b84f7fed27a7b pool/updates/main/f/firefox-esr/firefox-esr_153.9.0esr-1~deb12u1_arm64.deb
+5db7e63e66216b27c7d23170f7f0a57f8e67f261cf6d042fb2d12b620009da39 pool/updates/main/f/firefox-esr/firefox-esr-l10n-ru_153.9.0esr-1~deb12u1_all.deb
